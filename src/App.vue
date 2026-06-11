@@ -12,6 +12,7 @@ const cities = [
 // -- 瓦片源选项 --
 const tileOptions = [
   { key: 'osm', label: '标准' },
+  { key: 'dark', label: '暗色' },
   { key: 'topo', label: '地形' },
   { key: 'gray', label: '简约' },
 ]
