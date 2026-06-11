@@ -161,7 +161,7 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
   align-items: center;
   gap: 16px;
   padding: 0 16px;
-  height: 48px;
+  height: 40px;
   background: #1a1a2e;
   color: #e0e0e0;
   border-bottom: 2px solid #16213e;
@@ -227,11 +227,12 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
 .main-area {
   display: flex;
   min-height: 0;
+  flex: 1;
 }
 
 /* ====== 侧边栏 ====== */
 .sidebar {
-  width: 260px;
+  width: 200px;
   flex-shrink: 0;
   background: #f8f9fa;
   border-right: 1px solid #dee2e6;
@@ -319,7 +320,7 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
   align-items: center;
   justify-content: space-between;
   padding: 0 16px;
-  height: 28px;
+  height: 24px;
   background: #1a1a2e;
   color: #888;
   font-size: 12px;
