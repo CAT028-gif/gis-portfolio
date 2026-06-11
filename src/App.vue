@@ -46,6 +46,10 @@ function onReady(map) {
 function onClick(e) {
   clickInfo.value = `点击坐标: ${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}`
 }
+
+function locateMe() {
+  mapRef.value?.locateMe()
+}
 </script>
 
 <template>
@@ -73,6 +77,7 @@ function onClick(e) {
         </button>
       </div>
       <span class="click-info" v-if="clickInfo">{{ clickInfo }}</span>
+      <button class="btn-locate" @click="locateMe" title="当前位置">&#8982;</button>
     </header>
     <LeafletMap
       ref="mapRef"
@@ -148,5 +153,21 @@ html, body, #app { height: 100%; }
   margin-left: auto;
   font-size: 13px;
   opacity: 0.85;
+}
+
+.btn-locate {
+  padding: 6px 12px;
+  border: 1px solid rgba(255,255,255,0.3);
+  border-radius: 50%;
+  background: rgba(255,255,255,0.1);
+  color: #fff;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+  transition: background 0.2s;
+}
+
+.btn-locate:hover {
+  background: rgba(255,255,255,0.25);
 }
 </style>
