@@ -61,6 +61,7 @@ let map = null
 let tileLayer = null
 let scaleControl = null
 let tileLoadTimer = null
+let tilesLoaded = 0
 
 onMounted(() => {
   try {
@@ -80,19 +81,20 @@ onMounted(() => {
 
     // 监听瓦片加载完成
     map.on('click', (e) => emit('click', e))
+    map.on('tileload', () => { tilesLoaded++; loading.value = false })
     map.on('load', () => {
       clearTimeout(tileLoadTimer)
       loading.value = false
     })
     map.on('tileerror', onTileError)
 
-    // 超时兜底：8 秒后强制结束 loading
+    // 超时兜底：12 秒后若零瓦片加载则报错
     tileLoadTimer = setTimeout(() => {
-      if (loading.value) {
+      if (tilesLoaded === 0) {
         loading.value = false
         error.value = '地图瓦片加载超时，请检查网络连接'
       }
-    }, 8000)
+    }, 12000)
 
     emit('ready', map)
     window.addEventListener('resize', onResize)
@@ -109,7 +111,9 @@ function onResize() {
 
 function onTileError(e) {
   console.warn('Tile load error:', e.tile?.src)
-  error.value = '部分瓦片加载失败，可尝试切换其他地图源'
+  if (tilesLoaded === 0) {
+    error.value = '部分瓦片加载失败，可尝试切换其他地图源'
+  }
 }
 
 onUnmounted(() => {
@@ -137,6 +141,10 @@ function setTileSource(name) {
 
 function getTileSources() {
   return Object.keys(TILE_SOURCES)
+}
+
+function dismissError() {
+  error.value = null
 }
 
 // -- Exposed methods --
@@ -201,7 +209,10 @@ watch(() => props.tileSource, setTileSource)
       <div class="spinner"></div>
       <span>地图加载中...</span>
     </div>
-    <div v-if="error && !loading" class="map-banner">{{ error }}</div>
+    <div v-if="error && !loading" class="map-banner">
+      <span>{{ error }}</span>
+      <button class="map-banner-close" @click="dismissError">&times;</button>
+    </div>
     <div ref="mapContainer" class="leaflet-map"></div>
   </div>
 </template>
@@ -256,11 +267,34 @@ watch(() => props.tileSource, setTileSource)
   left: 50%;
   transform: translateX(-50%);
   z-index: 1001;
-  padding: 6px 20px;
-  background: rgba(231, 76, 60, 0.9);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 6px 16px;
+  background: rgba(231, 76, 60, 0.92);
   color: #fff;
   font-size: 13px;
-  border-radius: 4px;
-  pointer-events: none;
+  border-radius: 6px;
+  pointer-events: auto;
+}
+
+.map-banner-close {
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.2);
+  color: #fff;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s;
+}
+
+.map-banner-close:hover {
+  background: rgba(255,255,255,0.35);
 }
 </style>
