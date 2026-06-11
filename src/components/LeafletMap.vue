@@ -144,9 +144,34 @@ function getMap() {
   return map
 }
 
+async function locateMe() {
+  if (!map) return
+  if (!navigator.geolocation) {
+    error.value = '浏览器不支持地理定位'
+    return
+  }
+  try {
+    const pos = await new Promise((resolve, reject) =>
+      navigator.geolocation.getCurrentPosition(resolve, reject, {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 0,
+      })
+    )
+    const { latitude, longitude } = pos.coords
+    map.setView([latitude, longitude], 15)
+    L.marker([latitude, longitude])
+      .bindPopup('<b>当前位置</b>')
+      .addTo(map)
+      .openPopup()
+  } catch (e) {
+    error.value = `定位失败: ${e.message}`
+  }
+}
+
 defineExpose({
   setCenter, addMarker, addCircle, fitBounds, getMap,
-  setTileSource, getTileSources,
+  setTileSource, getTileSources, locateMe,
 })
 
 watch(() => props.center, (v) => map?.setView(v, props.zoom), { deep: true })
