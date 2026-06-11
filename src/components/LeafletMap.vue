@@ -11,18 +11,32 @@ L.Icon.Default.mergeOptions({
   shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
 })
 
+// -- 内置瓦片源 --
+const TILE_SOURCES = {
+  osm: {
+    url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  },
+  topo: {
+    url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+    attribution: '&copy; <a href="https://opentopomap.org">OpenTopoMap</a>',
+  },
+  gray: {
+    url: 'https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png',
+    attribution: '<a href="https://github.com/cyclosm/cyclosm-cartocss-style">CyclOSM</a>',
+  },
+}
+
 const props = defineProps({
   center: { type: Array, default: () => [39.9042, 116.4074] },
   zoom: { type: Number, default: 13 },
   minZoom: { type: Number, default: 3 },
   maxZoom: { type: Number, default: 18 },
-  tileUrl: {
+  showScale: { type: Boolean, default: false },
+  tileSource: {
     type: String,
-    default: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-  },
-  attribution: {
-    type: String,
-    default: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    default: 'osm',
+    validator: (v) => Object.keys(TILE_SOURCES).includes(v),
   },
 })
 
@@ -31,6 +45,7 @@ const mapContainer = ref(null)
 
 let map = null
 let tileLayer = null
+let scaleControl = null
 
 onMounted(() => {
   map = L.map(mapContainer.value, {
@@ -41,15 +56,15 @@ onMounted(() => {
     zoomControl: true,
   })
 
-  tileLayer = L.tileLayer(props.tileUrl, {
-    attribution: props.attribution,
-    maxZoom: props.maxZoom,
-  }).addTo(map)
+  setTileSource(props.tileSource)
+
+  if (props.showScale) {
+    scaleControl = L.control.scale({ metric: true, imperial: false }).addTo(map)
+  }
 
   map.on('click', (e) => emit('click', e))
   emit('ready', map)
 
-  // 确保容器尺寸变化后瓦片正确渲染
   window.addEventListener('resize', onResize)
 })
 
@@ -64,6 +79,18 @@ onUnmounted(() => {
     map = null
   }
 })
+
+// -- 瓦片源切换 --
+function setTileSource(name) {
+  if (!map) return
+  const src = TILE_SOURCES[name] || TILE_SOURCES.osm
+  tileLayer?.remove()
+  tileLayer = L.tileLayer(src.url, { attribution: src.attribution, maxZoom: props.maxZoom }).addTo(map)
+}
+
+function getTileSources() {
+  return Object.keys(TILE_SOURCES)
+}
 
 // -- Exposed methods --
 function setCenter(lat, lng, zoom) {
@@ -86,18 +113,14 @@ function getMap() {
   return map
 }
 
-defineExpose({ setCenter, addMarker, addCircle, fitBounds, getMap })
+defineExpose({
+  setCenter, addMarker, addCircle, fitBounds, getMap,
+  setTileSource, getTileSources,
+})
 
-watch(
-  () => props.center,
-  (val) => map?.setView(val, props.zoom),
-  { deep: true }
-)
-
-watch(
-  () => props.zoom,
-  (val) => map?.setZoom(val)
-)
+watch(() => props.center, (v) => map?.setView(v, props.zoom), { deep: true })
+watch(() => props.zoom, (v) => map?.setZoom(v))
+watch(() => props.tileSource, setTileSource)
 </script>
 
 <template>

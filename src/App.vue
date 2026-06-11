@@ -9,15 +9,28 @@ const cities = [
   { name: '成都', lat: 30.5728, lng: 104.0668, zoom: 14 },
 ]
 
+// -- 瓦片源选项 --
+const tileOptions = [
+  { key: 'osm', label: '标准' },
+  { key: 'topo', label: '地形' },
+  { key: 'gray', label: '简约' },
+]
+
 const mapRef = ref(null)
 const clickInfo = ref('')
 const currentPos = ref([cities[0].lat, cities[0].lng])
 const activeCity = ref(cities[0].name)
+const activeTile = ref('osm')
 
 function switchCity(city) {
   currentPos.value = [city.lat, city.lng]
   activeCity.value = city.name
   mapRef.value?.setCenter(city.lat, city.lng, city.zoom)
+}
+
+function switchTile(key) {
+  activeTile.value = key
+  mapRef.value?.setTileSource(key)
 }
 
 function onReady(map) {
@@ -49,6 +62,16 @@ function onClick(e) {
           {{ city.name }}
         </button>
       </div>
+      <div class="controls">
+        <button
+          v-for="t in tileOptions"
+          :key="t.key"
+          :class="{ active: activeTile === t.key }"
+          @click="switchTile(t.key)"
+        >
+          {{ t.label }}
+        </button>
+      </div>
       <span class="click-info" v-if="clickInfo">{{ clickInfo }}</span>
     </header>
     <LeafletMap
@@ -56,6 +79,8 @@ function onClick(e) {
       class="map-wrapper"
       :center="currentPos"
       :zoom="13"
+      :show-scale="true"
+      :tile-source="activeTile"
       @ready="onReady"
       @click="onClick"
     />
