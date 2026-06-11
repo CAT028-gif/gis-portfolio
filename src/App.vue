@@ -129,7 +129,8 @@ function toggleTheme() {
       <div class="topbar-spacer" />
       <div class="toolbar-actions">
         <button class="tb-btn theme-toggle" @click="toggleTheme" :title="theme === 'light' ? '切换深色主题' : '切换浅色主题'">
-          &#x263E;
+          <span v-if="theme === 'light'">&#x263E;</span>
+          <span v-else>&#x263C;</span>
         </button>
         <button class="tb-btn" @click="locateMe" title="定位当前位置">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
