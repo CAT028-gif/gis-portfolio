@@ -201,9 +201,7 @@ watch(() => props.tileSource, setTileSource)
       <div class="spinner"></div>
       <span>地图加载中...</span>
     </div>
-    <div v-if="error && !loading" class="map-overlay map-error">
-      <span class="error-msg">{{ error }}</span>
-    </div>
+    <div v-if="error && !loading" class="map-banner">{{ error }}</div>
     <div ref="mapContainer" class="leaflet-map"></div>
   </div>
 </template>
@@ -218,6 +216,11 @@ watch(() => props.tileSource, setTileSource)
 .leaflet-map {
   width: 100%;
   height: 100%;
+}
+
+/* 瓦片加载失败时仍显示深色背景，而非空白 */
+.leaflet-map :deep(.leaflet-container) {
+  background: #1a1a2e;
 }
 
 .map-overlay {
@@ -247,15 +250,17 @@ watch(() => props.tileSource, setTileSource)
   to { transform: rotate(360deg); }
 }
 
-.map-error {
-  background: rgba(255, 240, 240, 0.95);
-  color: #c0392b;
+.map-banner {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1001;
+  padding: 6px 20px;
+  background: rgba(231, 76, 60, 0.9);
+  color: #fff;
+  font-size: 13px;
+  border-radius: 4px;
   pointer-events: none;
-}
-
-.error-msg {
-  max-width: 320px;
-  text-align: center;
-  padding: 0 16px;
 }
 </style>
