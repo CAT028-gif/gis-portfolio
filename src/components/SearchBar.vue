@@ -76,40 +76,55 @@ function select(result) {
 <style scoped>
 .search-bar {
   position: relative;
-  width: 280px;
+  width: 100%;
 }
 
 .search-input {
   display: flex;
-  gap: 6px;
+  gap: 4px;
 }
 
 .search-input input {
   flex: 1;
-  padding: 6px 10px;
-  border: 1px solid #ccc;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--color-input-border, #ced4da);
   border-radius: 4px;
-  font-size: 14px;
+  font-size: 12px;
+  background: var(--color-input-bg, #fff);
+  color: var(--color-input-text, #212529);
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.search-input input:focus {
+  border-color: var(--color-accent, #e94560);
 }
 
 .search-input button {
-  padding: 6px 14px;
+  padding: 5px 10px;
   border: none;
   border-radius: 4px;
-  background: #2c3e50;
-  color: #fff;
+  background: var(--color-accent-bg, #0f3460);
+  color: var(--color-accent, #e94560);
   cursor: pointer;
   white-space: nowrap;
+  font-size: 12px;
+  transition: opacity 0.2s ease;
+}
+
+.search-input button:hover:not(:disabled) {
+  opacity: 0.85;
 }
 
 .search-input button:disabled {
-  opacity: 0.5;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
 .search-error {
-  color: #c0392b;
-  font-size: 13px;
+  color: #e74c3c;
+  font-size: 11px;
   margin-top: 4px;
 }
 
@@ -118,36 +133,42 @@ function select(result) {
   top: 100%;
   left: 0;
   right: 0;
-  background: #fff;
-  border: 1px solid #ddd;
+  background: var(--color-surface, #fff);
+  border: 1px solid var(--color-border, #ddd);
   border-radius: 4px;
   list-style: none;
   margin: 4px 0 0;
   padding: 0;
   z-index: 2000;
-  max-height: 240px;
+  max-height: 220px;
   overflow-y: auto;
+  box-shadow: var(--shadow-md, 0 2px 12px rgba(0,0,0,0.12));
 }
 
 .search-results li {
-  padding: 8px 12px;
+  padding: 7px 10px;
   cursor: pointer;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--color-border, #eee);
   display: flex;
   flex-direction: column;
+  transition: background 0.15s ease;
+}
+
+.search-results li:last-child {
+  border-bottom: none;
 }
 
 .search-results li:hover {
-  background: #f0f4f8;
+  background: var(--color-zoom-hover, rgba(15, 52, 96, 0.06));
 }
 
 .result-name {
-  font-size: 13px;
-  color: #333;
+  font-size: 12px;
+  color: var(--color-text, #333);
 }
 
 .result-coord {
-  font-size: 11px;
-  color: #999;
+  font-size: 10px;
+  color: var(--color-text-muted, #999);
 }
 </style>

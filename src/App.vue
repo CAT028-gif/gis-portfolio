@@ -24,6 +24,7 @@ const clickInfo = ref('')
 const currentPos = ref([cities[0].lat, cities[0].lng])
 const activeCity = ref(cities[0].name)
 const activeTile = ref('gaode')
+const theme = ref('light')
 
 function switchCity(city) {
   currentPos.value = [city.lat, city.lng]
@@ -85,6 +86,11 @@ function toggleFullscreen() {
     document.documentElement.requestFullscreen()
   }
 }
+
+function toggleTheme() {
+  theme.value = theme.value === 'light' ? 'dark' : 'light'
+  document.documentElement.setAttribute('data-theme', theme.value)
+}
 </script>
 
 <template>
@@ -122,6 +128,14 @@ function toggleFullscreen() {
       </nav>
       <div class="topbar-spacer" />
       <div class="toolbar-actions">
+        <button class="tb-btn" @click="toggleTheme" :title="theme === 'light' ? '切换深色主题' : '切换浅色主题'">
+          <svg v-if="theme === 'light'" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+          <svg v-else viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+          </svg>
+        </button>
         <button class="tb-btn" @click="locateMe" title="定位当前位置">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/>
@@ -209,6 +223,83 @@ function toggleFullscreen() {
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+
+/* ====== 主题 CSS 变量 ====== */
+:root {
+  --color-bg:             #ffffff;
+  --color-surface:        rgba(255, 255, 255, 0.93);
+  --color-surface-hover:  rgba(255, 255, 255, 0.98);
+  --color-overlay:        rgba(255, 255, 255, 0.92);
+  --color-text:           #212529;
+  --color-text-secondary: #495057;
+  --color-text-muted:     #6c757d;
+  --color-border:         #dee2e6;
+  --color-border-light:   #ced4da;
+  --color-accent:         #e94560;
+  --color-accent-bg:      #0f3460;
+  --color-topbar-bg:      rgba(255, 255, 255, 0.93);
+  --color-topbar-text:    #212529;
+  --color-topbar-btn:     #6c757d;
+  --color-statusbar-bg:   rgba(255, 255, 255, 0.85);
+  --color-statusbar-text: #6c757d;
+  --color-sidebar-title:  #495057;
+  --color-sidebar-bg:     rgba(255, 255, 255, 0.93);
+  --color-tile-btn-bg:    #fff;
+  --color-tile-btn-text:  #495057;
+  --color-tile-btn-border:#ced4da;
+  --color-tile-btn-hover: #e9ecef;
+  --color-zoom-bg:        rgba(255, 255, 255, 0.92);
+  --color-zoom-text:      #495057;
+  --color-zoom-hover:     rgba(15, 52, 96, 0.08);
+  --color-toolbar-btn:    #6c757d;
+  --color-divider:        rgba(0,0,0,0.12);
+  --color-legend-text:    #495057;
+  --color-input-bg:       #fff;
+  --color-input-border:   #ced4da;
+  --color-input-text:     #212529;
+  --shadow-sm:            0 2px 8px rgba(0,0,0,0.08);
+  --shadow-md:            0 2px 14px rgba(0,0,0,0.12);
+  --shadow-lg:            0 4px 20px rgba(0,0,0,0.18);
+  --shadow-xl:            0 4px 28px rgba(0,0,0,0.25);
+}
+
+[data-theme="dark"] {
+  --color-bg:             #1a1a2e;
+  --color-surface:        rgba(22, 33, 62, 0.93);
+  --color-surface-hover:  rgba(22, 33, 62, 0.98);
+  --color-overlay:        rgba(22, 33, 62, 0.92);
+  --color-text:           #e0e0e0;
+  --color-text-secondary: #aaa;
+  --color-text-muted:     #888;
+  --color-border:         #2a2a4a;
+  --color-border-light:   #3a3a5a;
+  --color-accent:         #e94560;
+  --color-accent-bg:      #0f3460;
+  --color-topbar-bg:      rgba(26, 26, 46, 0.92);
+  --color-topbar-text:    #e0e0e0;
+  --color-topbar-btn:     #999;
+  --color-statusbar-bg:   rgba(26, 26, 46, 0.85);
+  --color-statusbar-text: #aaa;
+  --color-sidebar-title:  #aaa;
+  --color-sidebar-bg:     rgba(22, 33, 62, 0.93);
+  --color-tile-btn-bg:    #16213e;
+  --color-tile-btn-text:  #aaa;
+  --color-tile-btn-border:#3a3a5a;
+  --color-tile-btn-hover: #1a1a3e;
+  --color-zoom-bg:        rgba(22, 33, 62, 0.92);
+  --color-zoom-text:      #aaa;
+  --color-zoom-hover:     rgba(233, 69, 96, 0.12);
+  --color-toolbar-btn:    #999;
+  --color-divider:        rgba(255,255,255,0.12);
+  --color-legend-text:    #aaa;
+  --color-input-bg:       #16213e;
+  --color-input-border:   #3a3a5a;
+  --color-input-text:     #e0e0e0;
+  --shadow-sm:            0 2px 8px rgba(0,0,0,0.25);
+  --shadow-md:            0 2px 14px rgba(0,0,0,0.35);
+  --shadow-lg:            0 4px 20px rgba(0,0,0,0.45);
+  --shadow-xl:            0 4px 28px rgba(0,0,0,0.55);
+}
 </style>
 
 <style scoped>
@@ -218,6 +309,7 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
   width: 100vw;
   height: 100vh;
   overflow: hidden;
+  background: var(--color-bg);
 }
 
 /* ====== 地图区：铺满全屏 ====== */
@@ -239,24 +331,24 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
   gap: 0;
   padding: 0 6px 0 12px;
   height: 36px;
-  background: rgba(26, 26, 46, 0.92);
+  background: var(--color-topbar-bg);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  color: #e0e0e0;
+  color: var(--color-topbar-text);
   border-radius: 10px;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.35);
+  box-shadow: var(--shadow-lg);
   z-index: 1000;
-  transition: box-shadow 0.3s ease;
+  transition: box-shadow 0.3s ease, background 0.3s ease;
 }
 
 .topbar:hover {
-  box-shadow: 0 4px 28px rgba(0,0,0,0.45);
+  box-shadow: var(--shadow-xl);
 }
 
 .topbar-icon {
   display: flex;
   align-items: center;
-  color: #e94560;
+  color: var(--color-accent);
   margin-right: 6px;
   animation: pulse-icon 3s ease-in-out infinite;
 }
@@ -271,7 +363,7 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
   font-weight: 600;
   letter-spacing: 0.4px;
   white-space: nowrap;
-  background: linear-gradient(135deg, #e0e0e0, #e94560);
+  background: linear-gradient(135deg, var(--color-topbar-text), var(--color-accent));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -280,7 +372,7 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
 .topbar-divider {
   width: 1px;
   height: 18px;
-  background: rgba(255,255,255,0.15);
+  background: var(--color-divider);
   margin: 0 10px;
   flex-shrink: 0;
 }
@@ -296,7 +388,7 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
   border: none;
   border-radius: 6px;
   background: transparent;
-  color: #999;
+  color: var(--color-topbar-btn);
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
@@ -308,7 +400,7 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
   content: '';
   position: absolute;
   inset: 0;
-  background: rgba(255,255,255,0.06);
+  background: var(--color-divider);
   border-radius: 6px;
   opacity: 0;
   transition: opacity 0.25s ease;
@@ -319,7 +411,7 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
 }
 
 .topbar-nav button:hover {
-  color: #fff;
+  color: var(--color-topbar-text);
   transform: translateY(-1px);
 }
 
@@ -328,8 +420,8 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
 }
 
 .topbar-nav button.active {
-  background: #0f3460;
-  color: #e94560;
+  background: var(--color-accent-bg);
+  color: var(--color-accent);
   box-shadow: 0 0 12px rgba(233, 69, 96, 0.25);
 }
 
@@ -341,7 +433,7 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
   transform: translateX(-50%);
   width: 16px;
   height: 2px;
-  background: #e94560;
+  background: var(--color-accent);
   border-radius: 1px;
 }
 
@@ -369,7 +461,7 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
   display: flex;
   gap: 2px;
   padding-left: 6px;
-  border-left: 1px solid rgba(255,255,255,0.12);
+  border-left: 1px solid var(--color-divider);
   margin-left: 4px;
 }
 
@@ -379,7 +471,7 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: #999;
+  color: var(--color-toolbar-btn);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -388,14 +480,14 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
 }
 
 .tb-btn:hover {
-  background: rgba(255,255,255,0.1);
-  color: #fff;
+  background: var(--color-divider);
+  color: var(--color-topbar-text);
   transform: scale(1.1);
 }
 
 .tb-btn:active {
   transform: scale(0.93);
-  background: rgba(255,255,255,0.15);
+  background: var(--color-divider);
 }
 
 /* ====== 侧边栏：浮动叠加 ====== */
@@ -404,20 +496,20 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
   top: 56px;
   left: 10px;
   width: 180px;
-  background: rgba(255, 255, 255, 0.93);
+  background: var(--color-sidebar-bg);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border-radius: 10px;
-  box-shadow: 0 2px 14px rgba(0,0,0,0.12);
+  box-shadow: var(--shadow-md);
   overflow-y: auto;
   padding: 10px;
   z-index: 999;
   max-height: calc(100vh - 80px);
-  transition: box-shadow 0.3s ease, transform 0.3s ease;
+  transition: box-shadow 0.3s ease, background 0.3s ease;
 }
 
 .sidebar:hover {
-  box-shadow: 0 4px 20px rgba(0,0,0,0.18);
+  box-shadow: var(--shadow-lg);
 }
 
 .panel {
@@ -427,12 +519,12 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
 .panel-title {
   font-size: 12px;
   font-weight: 600;
-  color: #495057;
+  color: var(--color-sidebar-title);
   text-transform: uppercase;
   letter-spacing: 0.5px;
   margin-bottom: 6px;
   padding-bottom: 3px;
-  border-bottom: 1px solid #dee2e6;
+  border-bottom: 1px solid var(--color-border);
 }
 
 /* 图层切换按钮 */
@@ -445,10 +537,10 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
 .tile-btn {
   position: relative;
   padding: 6px 0;
-  border: 1px solid #ced4da;
+  border: 1px solid var(--color-tile-btn-border);
   border-radius: 4px;
-  background: #fff;
-  color: #495057;
+  background: var(--color-tile-btn-bg);
+  color: var(--color-tile-btn-text);
   font-size: 12px;
   cursor: pointer;
   text-align: center;
@@ -460,16 +552,16 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, #0f3460, #e94560);
+  background: linear-gradient(135deg, var(--color-accent-bg), var(--color-accent));
   opacity: 0;
   transition: opacity 0.25s ease;
   z-index: 0;
 }
 
 .tile-btn:hover {
-  border-color: #adb5bd;
+  border-color: var(--color-text-muted);
   transform: translateY(-1px);
-  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+  box-shadow: var(--shadow-sm);
 }
 
 .tile-btn:active {
@@ -477,9 +569,9 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
 }
 
 .tile-btn.active {
-  background: #0f3460;
-  color: #e94560;
-  border-color: #0f3460;
+  background: var(--color-accent-bg);
+  color: var(--color-accent);
+  border-color: var(--color-accent-bg);
   font-weight: 600;
   box-shadow: 0 0 10px rgba(233,69,96,0.2);
 }
@@ -500,7 +592,7 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: #495057;
+  color: var(--color-legend-text);
 }
 
 .legend-symbol {
@@ -521,14 +613,15 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
   gap: 24px;
   padding: 3px 14px;
   height: 22px;
-  background: rgba(26, 26, 46, 0.85);
+  background: var(--color-statusbar-bg);
   backdrop-filter: blur(8px);
   border-radius: 6px;
-  color: #aaa;
+  color: var(--color-statusbar-text);
   font-size: 11px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  box-shadow: var(--shadow-sm);
   z-index: 1000;
   white-space: nowrap;
+  transition: background 0.3s ease;
 }
 
 .status-coord {
@@ -546,18 +639,18 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
   bottom: 48px;
   display: flex;
   flex-direction: column;
-  background: rgba(255,255,255,0.92);
+  background: var(--color-zoom-bg);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border-radius: 10px;
-  box-shadow: 0 2px 14px rgba(0,0,0,0.15);
+  box-shadow: var(--shadow-md);
   z-index: 999;
   overflow: hidden;
-  transition: box-shadow 0.3s ease;
+  transition: box-shadow 0.3s ease, background 0.3s ease;
 }
 
 .zoom-control:hover {
-  box-shadow: 0 4px 20px rgba(0,0,0,0.22);
+  box-shadow: var(--shadow-lg);
 }
 
 .zoom-btn {
@@ -569,7 +662,7 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
   padding: 0 12px 0 10px;
   border: none;
   background: transparent;
-  color: #495057;
+  color: var(--color-zoom-text);
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
@@ -577,13 +670,13 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
 }
 
 .zoom-btn:hover {
-  background: rgba(15, 52, 96, 0.08);
-  color: #0f3460;
+  background: var(--color-zoom-hover);
+  color: var(--color-accent);
 }
 
 .zoom-btn:active {
   transform: scale(0.96);
-  background: rgba(15, 52, 96, 0.15);
+  background: var(--color-zoom-hover);
   transition: transform 0.08s ease;
 }
 
@@ -594,7 +687,7 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
 
 .zoom-divider {
   height: 1px;
-  background: #dee2e6;
+  background: var(--color-border);
   margin: 0 auto;
   width: calc(100% - 20px);
 }
