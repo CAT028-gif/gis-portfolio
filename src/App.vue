@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import LeafletMap from './components/LeafletMap.vue'
+import SearchBar from './components/SearchBar.vue'
 
 // -- 城市数据源 --
 const cities = [
@@ -51,12 +52,20 @@ function onClick(e) {
 function locateMe() {
   mapRef.value?.locateMe()
 }
+
+function onSearchResult({ lat, lng, name }) {
+  mapRef.value?.setCenter(lat, lng, 15)
+  mapRef.value?.addMarker(lat, lng).bindPopup(`<b>${name}</b>`).openPopup()
+  activeCity.value = ''
+  clickInfo.value = `搜索结果: ${lat.toFixed(6)}, ${lng.toFixed(6)}`
+}
 </script>
 
 <template>
   <div class="app">
     <header class="toolbar">
       <h1>Leaflet 地图</h1>
+      <SearchBar @select="onSearchResult" />
       <div class="controls">
         <button
           v-for="city in cities"
