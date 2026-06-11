@@ -182,22 +182,25 @@ function toggleFullscreen() {
 
     <!-- ====== 缩放控件：浮动叠加 ====== -->
     <div class="zoom-control">
-      <button class="zoom-btn" @click="zoomIn" title="放大">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5">
+      <button class="zoom-btn" @click="zoomIn" title="放大 (Ctrl++)">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5">
           <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
         </svg>
+        <span class="zoom-label">放大</span>
       </button>
       <div class="zoom-divider" />
-      <button class="zoom-btn" @click="zoomOut" title="缩小">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5">
+      <button class="zoom-btn" @click="zoomOut" title="缩小 (Ctrl+-)">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5">
           <line x1="5" y1="12" x2="19" y2="12"/>
         </svg>
+        <span class="zoom-label">缩小</span>
       </button>
       <div class="zoom-divider" />
-      <button class="zoom-btn" @click="resetNorth" title="正北">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+      <button class="zoom-btn" @click="resetNorth" title="复位正北">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M12 19V5m-7 7l7-7 7 7"/><circle cx="12" cy="12" r="10"/>
         </svg>
+        <span class="zoom-label">复位</span>
       </button>
     </div>
   </div>
@@ -558,35 +561,41 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
 }
 
 .zoom-btn {
-  width: 36px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
   height: 36px;
+  padding: 0 12px 0 10px;
   border: none;
   background: transparent;
   color: #495057;
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
+  white-space: nowrap;
 }
 
 .zoom-btn:hover {
   background: rgba(15, 52, 96, 0.08);
   color: #0f3460;
-  transform: scale(1.08);
 }
 
 .zoom-btn:active {
-  transform: scale(0.93);
+  transform: scale(0.96);
   background: rgba(15, 52, 96, 0.15);
   transition: transform 0.08s ease;
+}
+
+.zoom-label {
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .zoom-divider {
   height: 1px;
   background: #dee2e6;
   margin: 0 auto;
-  width: 24px;
+  width: calc(100% - 20px);
 }
 </style>
