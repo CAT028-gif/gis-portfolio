@@ -129,8 +129,8 @@ function toggleTheme() {
       <div class="topbar-spacer" />
       <div class="toolbar-actions">
         <button class="tb-btn theme-toggle" @click="toggleTheme" :title="theme === 'light' ? '切换深色主题' : '切换浅色主题'">
-          <span v-if="theme === 'light'">&#x263E;</span>
-          <span v-else>&#x263C;</span>
+          <span class="theme-icon-moon">&#x263E;</span>
+          <span class="theme-icon-sun">&#x2600;</span>
         </button>
         <button class="tb-btn" @click="locateMe" title="定位当前位置">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
@@ -490,6 +490,12 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
   font-size: 18px;
   line-height: 1;
 }
+
+.theme-icon-sun { display: none; }
+.theme-icon-moon { display: inline; }
+
+[data-theme="dark"] .theme-icon-sun { display: inline; }
+[data-theme="dark"] .theme-icon-moon { display: none; }
 
 /* ====== 侧边栏：浮动叠加 ====== */
 .sidebar {

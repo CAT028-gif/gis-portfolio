@@ -18,12 +18,32 @@ async function search() {
   results.value = []
   controller?.abort()
   controller = new AbortController()
+  const timeoutId = setTimeout(() => controller.abort(), 10000)
 
   try {
-    const res = await fetch(
-      `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=5`,
-      { signal: controller.signal }
+    const url = import.meta.env.DEV
+      ? `/api/nominatim/search?format=jsonv2&q=${encodeURIComponent(q)}&limit=5`
+      : `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(q)}&limit=5`
+
+    const res = await fetch(url,
+      {
+        signal: controller.signal,
+        headers: {
+          'Accept': 'application/json',
+          'Accept-Language': 'zh-CN,zh;q=0.9',
+        },
+      }
     )
+
+    if (!res.ok) {
+      if (res.status === 429) {
+        error.value = '请求过于频繁，请稍后再试'
+      } else {
+        error.value = `服务异常 (HTTP ${res.status})`
+      }
+      return
+    }
+
     const data = await res.json()
     if (!data.length) {
       error.value = '未找到匹配结果'
@@ -36,9 +56,15 @@ async function search() {
     }))
   } catch (e) {
     if (e.name !== 'AbortError') {
-      error.value = `搜索失败: ${e.message}`
+      const msg = e.message || ''
+      if (msg.includes('Failed to fetch') || msg.includes('NetworkError')) {
+        error.value = '网络连接失败，Nominatim 服务不可达'
+      } else {
+        error.value = `搜索失败: ${msg}`
+      }
     }
   } finally {
+    clearTimeout(timeoutId)
     loading.value = false
   }
 }
