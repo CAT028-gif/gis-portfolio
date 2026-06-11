@@ -36,10 +36,10 @@ function switchTile(key) {
   mapRef.value?.setTileSource(key)
 }
 
-function onReady(map) {
-  map.addMarker(39.9042, 116.4074).bindPopup('<b>北京</b><br/>首都').openPopup()
-  map.addMarker(39.915, 116.404).bindPopup('故宫')
-  map.addCircle(39.92, 116.39, 800, {
+function onReady() {
+  mapRef.value?.addMarker(39.9042, 116.4074).bindPopup('<b>北京</b><br/>首都').openPopup()
+  mapRef.value?.addMarker(39.915, 116.404).bindPopup('故宫')
+  mapRef.value?.addCircle(39.92, 116.39, 800, {
     color: '#e74c3c',
     fillColor: '#e74c3c',
     fillOpacity: 0.3,
