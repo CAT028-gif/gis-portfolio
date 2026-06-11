@@ -40,39 +40,69 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(['ready', 'click'])
+const emit = defineEmits(['ready', 'click', 'error'])
 const mapContainer = ref(null)
 
+// -- 状态 --
+const loading = ref(true)
+const error = ref(null)
 let map = null
 let tileLayer = null
 let scaleControl = null
+let tileLoadTimer = null
 
 onMounted(() => {
-  map = L.map(mapContainer.value, {
-    center: props.center,
-    zoom: props.zoom,
-    minZoom: props.minZoom,
-    maxZoom: props.maxZoom,
-    zoomControl: true,
-  })
+  try {
+    map = L.map(mapContainer.value, {
+      center: props.center,
+      zoom: props.zoom,
+      minZoom: props.minZoom,
+      maxZoom: props.maxZoom,
+      zoomControl: true,
+    })
 
-  setTileSource(props.tileSource)
+    setTileSource(props.tileSource)
 
-  if (props.showScale) {
-    scaleControl = L.control.scale({ metric: true, imperial: false }).addTo(map)
+    if (props.showScale) {
+      scaleControl = L.control.scale({ metric: true, imperial: false }).addTo(map)
+    }
+
+    // 监听瓦片加载完成
+    map.on('click', (e) => emit('click', e))
+    map.on('load', () => {
+      clearTimeout(tileLoadTimer)
+      loading.value = false
+    })
+    map.on('tileerror', onTileError)
+
+    // 超时兜底：8 秒后强制结束 loading
+    tileLoadTimer = setTimeout(() => {
+      if (loading.value) {
+        loading.value = false
+        error.value = '地图瓦片加载超时，请检查网络连接'
+      }
+    }, 8000)
+
+    emit('ready', map)
+    window.addEventListener('resize', onResize)
+  } catch (e) {
+    error.value = `地图初始化失败: ${e.message}`
+    loading.value = false
+    emit('error', e)
   }
-
-  map.on('click', (e) => emit('click', e))
-  emit('ready', map)
-
-  window.addEventListener('resize', onResize)
 })
 
 function onResize() {
   map?.invalidateSize()
 }
 
+function onTileError(e) {
+  console.warn('Tile load error:', e.tile?.src)
+  error.value = '部分瓦片加载失败，可尝试切换其他地图源'
+}
+
 onUnmounted(() => {
+  clearTimeout(tileLoadTimer)
   window.removeEventListener('resize', onResize)
   if (map) {
     map.remove()
@@ -83,6 +113,7 @@ onUnmounted(() => {
 // -- 瓦片源切换 --
 function setTileSource(name) {
   if (!map) return
+  error.value = null
   const src = TILE_SOURCES[name] || TILE_SOURCES.osm
   tileLayer?.remove()
   tileLayer = L.tileLayer(src.url, { attribution: src.attribution, maxZoom: props.maxZoom }).addTo(map)
@@ -124,12 +155,66 @@ watch(() => props.tileSource, setTileSource)
 </script>
 
 <template>
-  <div ref="mapContainer" class="leaflet-map"></div>
+  <div class="map-shell">
+    <div v-if="loading" class="map-overlay">
+      <div class="spinner"></div>
+      <span>地图加载中...</span>
+    </div>
+    <div v-if="error && !loading" class="map-overlay map-error">
+      <span class="error-msg">{{ error }}</span>
+    </div>
+    <div ref="mapContainer" class="leaflet-map"></div>
+  </div>
 </template>
 
 <style scoped>
+.map-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
 .leaflet-map {
   width: 100%;
   height: 100%;
+}
+
+.map-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #555;
+  font-size: 14px;
+}
+
+.spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid #e0e0e0;
+  border-top-color: #2c3e50;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.map-error {
+  background: rgba(255, 240, 240, 0.95);
+  color: #c0392b;
+  pointer-events: none;
+}
+
+.error-msg {
+  max-width: 320px;
+  text-align: center;
+  padding: 0 16px;
 }
 </style>
