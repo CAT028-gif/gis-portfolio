@@ -37,3 +37,16 @@ lerna-debug.log*
 .DS_Store
 Thumbs.db
 *.local
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# ===== Java =====
+target/
+*.class
+*.jar
+*.war
