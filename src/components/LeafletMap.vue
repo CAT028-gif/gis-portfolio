@@ -16,6 +16,12 @@ const TILE_SOURCES = {
     url: 'https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png',
     attribution: '<a href="https://github.com/cyclosm/cyclosm-cartocss-style">CyclOSM</a>',
   },
+  gaode: {
+    url: 'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
+    attribution: '&copy; 高德地图',
+    subdomains: ['1', '2', '3', '4'],
+    maxZoom: 18,
+  },
 }
 </script>
 
@@ -120,8 +126,13 @@ function setTileSource(name) {
   if (!map) return
   error.value = null
   const src = TILE_SOURCES[name] || TILE_SOURCES.osm
+  const { url, attribution, subdomains, maxZoom: srcMaxZoom } = src
   tileLayer?.remove()
-  tileLayer = L.tileLayer(src.url, { attribution: src.attribution, maxZoom: props.maxZoom }).addTo(map)
+  tileLayer = L.tileLayer(url, {
+    attribution,
+    maxZoom: srcMaxZoom || props.maxZoom,
+    ...(subdomains ? { subdomains } : {}),
+  }).addTo(map)
 }
 
 function getTileSources() {

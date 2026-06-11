@@ -12,6 +12,7 @@ const cities = [
 
 // -- 瓦片源选项 --
 const tileOptions = [
+  { key: 'gaode', label: '高德' },
   { key: 'osm', label: '标准' },
   { key: 'dark', label: '暗色' },
   { key: 'topo', label: '地形' },
@@ -22,7 +23,7 @@ const mapRef = ref(null)
 const clickInfo = ref('')
 const currentPos = ref([cities[0].lat, cities[0].lng])
 const activeCity = ref(cities[0].name)
-const activeTile = ref('osm')
+const activeTile = ref('gaode')
 
 function switchCity(city) {
   currentPos.value = [city.lat, city.lng]
