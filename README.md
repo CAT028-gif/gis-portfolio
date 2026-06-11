@@ -20,6 +20,16 @@ pnpm dev
 
 浏览器打开 `http://localhost:5173/`
 
+## 功能
+
+- 多城市快速定位（北京 / 上海 / 成都）
+- 多瓦片源切换（标准 / 暗色 / 地形 / 简约）
+- 浏览器地理定位（locateMe）
+- 地图比例尺
+- 标记与圆形覆盖物
+- 点击坐标反馈
+- 加载状态与错误提示
+
 ## 组件 API — LeafletMap
 
 ### Props
@@ -30,7 +40,7 @@ pnpm dev
 | `zoom` | `Number` | `13` | 缩放级别 |
 | `minZoom` / `maxZoom` | `Number` | `3` / `18` | 缩放范围 |
 | `showScale` | `Boolean` | `false` | 显示比例尺 |
-| `tileSource` | `String` | `'osm'` | 瓦片源：osm / topo / gray |
+| `tileSource` | `String` | `'osm'` | 瓦片源：osm / dark / topo / gray |
 
 ### 暴露方法
 
@@ -41,6 +51,7 @@ pnpm dev
 | `addCircle(lat, lng, radius, opts?)` | 添加圆 |
 | `fitBounds(bounds, opts?)` | 自适应边界 |
 | `setTileSource(name)` | 切换瓦片源 |
+| `locateMe()` | 浏览器地理定位 |
 | `getMap()` | 获取 Leaflet 实例 |
 
 ### 事件
@@ -59,7 +70,7 @@ pnpm dev
   :center="[39.9, 116.4]"
   :zoom="13"
   :show-scale="true"
-  tile-source="topo"
+  tile-source="dark"
   @ready="onReady"
 />
 ```
