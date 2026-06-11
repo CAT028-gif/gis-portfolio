@@ -1,77 +1,68 @@
-# Vue 3 + Leaflet 地图应用
+# 三层架构地图应用
 
-基于 Vite + Vue 3 Composition API 构建的 Leaflet 交互地图。
+前端 Vue3 + Python 数据处理 + Java 后端
+
+## 项目结构
+
+```
+vue3-project/
+├── src/                    # 前端 — Vue3 + Leaflet
+│   ├── components/
+│   │   └── LeafletMap.vue
+│   ├── App.vue
+│   └── main.js
+├── data-processing/        # 数据处理 — Python
+│   ├── src/
+│   │   ├── __init__.py
+│   │   └── process.py
+│   ├── tests/
+│   │   └── test_process.py
+│   └── requirements.txt
+├── backend/                # 后端 — Java (Maven)
+│   ├── pom.xml
+│   └── src/
+│       ├── main/java/com/example/App.java
+│       └── test/java/com/example/AppTest.java
+├── scripts/
+│   └── check-env.ps1
+├── package.json
+├── .gitignore
+└── README.md
+```
 
 ## 技术栈
 
-| 技术 | 版本 |
-|------|------|
-| Vue | 3.5 |
-| Vite | 6 |
-| Leaflet | 1.9.4 |
-| pnpm | 包管理器 |
+| 层 | 技术 | 版本 |
+|----|------|------|
+| 前端 | Vue 3 + Vite + Leaflet | 3.5 / 6 / 1.9.4 |
+| 数据处理 | Python + geopandas | 3.13 |
+| 后端 | Java + Maven + Gson | 21 / 3.9 / 2.11 |
 
 ## 快速开始
 
+### 前端
 ```bash
 pnpm install
 pnpm dev
 ```
 
-浏览器打开 `http://localhost:5173/`
-
-## 组件 API — LeafletMap
-
-### Props
-
-| 属性 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `center` | `[lat, lng]` | `[39.9042, 116.4074]` | 地图中心点 |
-| `zoom` | `Number` | `13` | 缩放级别 |
-| `minZoom` / `maxZoom` | `Number` | `3` / `18` | 缩放范围 |
-| `showScale` | `Boolean` | `false` | 显示比例尺 |
-| `tileSource` | `String` | `'osm'` | 瓦片源：osm / topo / gray |
-
-### 暴露方法
-
-| 方法 | 说明 |
-|------|------|
-| `setCenter(lat, lng, zoom?)` | 平移地图 |
-| `addMarker(lat, lng, opts?)` | 添加标记 |
-| `addCircle(lat, lng, radius, opts?)` | 添加圆 |
-| `fitBounds(bounds, opts?)` | 自适应边界 |
-| `setTileSource(name)` | 切换瓦片源 |
-| `getMap()` | 获取 Leaflet 实例 |
-
-### 事件
-
-| 事件 | 参数 | 说明 |
-|------|------|------|
-| `@ready` | `map` | 地图初始化完成 |
-| `@click` | `{ latlng }` | 点击地图 |
-| `@error` | `Error` | 初始化异常 |
-
-### 使用示例
-
-```vue
-<LeafletMap
-  ref="mapRef"
-  :center="[39.9, 116.4]"
-  :zoom="13"
-  :show-scale="true"
-  tile-source="topo"
-  @ready="onReady"
-/>
+### 数据处理
+```bash
+cd data-processing
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+python -m pytest
 ```
 
-## 目录结构
-
+### 后端
+```bash
+cd backend
+mvn compile
+mvn test
 ```
-src/
-├── components/
-│   ├── LeafletMap.vue    # 核心地图组件
-│   └── HelloWorld.vue    # Vue 模板组件
-├── App.vue               # 主页面
-├── main.js               # 入口
-└── style.css             # 全局样式
+
+## 环境自检
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\check-env.ps1
 ```
