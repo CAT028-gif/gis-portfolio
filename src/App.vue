@@ -1,0 +1,127 @@
+<script setup>
+import { ref } from 'vue'
+import LeafletMap from './components/LeafletMap.vue'
+
+// -- 城市数据源 --
+const cities = [
+  { name: '北京', lat: 39.9042, lng: 116.4074, zoom: 13 },
+  { name: '上海', lat: 31.2304, lng: 121.4737, zoom: 14 },
+  { name: '成都', lat: 30.5728, lng: 104.0668, zoom: 14 },
+]
+
+const mapRef = ref(null)
+const clickInfo = ref('')
+const currentPos = ref([cities[0].lat, cities[0].lng])
+const activeCity = ref(cities[0].name)
+
+function switchCity(city) {
+  currentPos.value = [city.lat, city.lng]
+  activeCity.value = city.name
+  mapRef.value?.setCenter(city.lat, city.lng, city.zoom)
+}
+
+function onReady(map) {
+  map.addMarker(39.9042, 116.4074).bindPopup('<b>北京</b><br/>首都').openPopup()
+  map.addMarker(39.915, 116.404).bindPopup('故宫')
+  map.addCircle(39.92, 116.39, 800, {
+    color: '#e74c3c',
+    fillColor: '#e74c3c',
+    fillOpacity: 0.3,
+  }).bindPopup('示例圆形区域')
+}
+
+function onClick(e) {
+  clickInfo.value = `点击坐标: ${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}`
+}
+</script>
+
+<template>
+  <div class="app">
+    <header class="toolbar">
+      <h1>Leaflet 地图</h1>
+      <div class="controls">
+        <button
+          v-for="city in cities"
+          :key="city.name"
+          :class="{ active: activeCity === city.name }"
+          @click="switchCity(city)"
+        >
+          {{ city.name }}
+        </button>
+      </div>
+      <span class="click-info" v-if="clickInfo">{{ clickInfo }}</span>
+    </header>
+    <LeafletMap
+      ref="mapRef"
+      class="map-wrapper"
+      :center="currentPos"
+      :zoom="13"
+      @ready="onReady"
+      @click="onClick"
+    />
+  </div>
+</template>
+
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body, #app { height: 100%; }
+</style>
+
+<style scoped>
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  background: #2c3e50;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.toolbar h1 {
+  font-size: 18px;
+  white-space: nowrap;
+}
+
+.controls {
+  display: flex;
+  gap: 6px;
+}
+
+.controls button {
+  padding: 6px 14px;
+  border: 1px solid rgba(255,255,255,0.3);
+  border-radius: 4px;
+  background: rgba(255,255,255,0.1);
+  color: #fff;
+  cursor: pointer;
+  font-size: 13px;
+  transition: background 0.2s;
+}
+
+.controls button:hover {
+  background: rgba(255,255,255,0.25);
+}
+
+.controls button.active {
+  background: rgba(255,255,255,0.35);
+  border-color: rgba(255,255,255,0.6);
+}
+
+.map-wrapper {
+  flex: 1;
+  min-height: 0;
+}
+
+.click-info {
+  margin-left: auto;
+  font-size: 13px;
+  opacity: 0.85;
+}
+</style>
