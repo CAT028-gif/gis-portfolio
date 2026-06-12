@@ -24,8 +24,8 @@ export const useMapStore = defineStore('map', () => {
   /** 当前 GeoJSON 原始数据 */
   const geojsonData = ref(null)
 
-  // 内部 LayerManager 实例（不暴露，仅通过 store 操作）
-  let _manager = null
+  // 内部 LayerManager 实例（eager 初始化，避免模板访问 null）
+  const _manager = new LayerManager([], _syncLayers)
 
   // ============================================================
   // -- Getters --
@@ -48,12 +48,7 @@ export const useMapStore = defineStore('map', () => {
   // ============================================================
 
   function _syncLayers() {
-    layers.value = _manager ? [..._manager.layers] : []
-  }
-
-  function _initManager() {
-    if (_manager) return
-    _manager = new LayerManager([], _syncLayers)
+    layers.value = [..._manager.layers]
   }
 
   // ============================================================
@@ -71,7 +66,6 @@ export const useMapStore = defineStore('map', () => {
    * 加载 GeoJSON 数据 → 创建 Layer → 加入管理器
    */
   function addLayer(data, name) {
-    _initManager()
     const layerName = name || `图层 ${_manager.count + 1}`
     const layer = _manager.add(data, layerName)
     geojsonData.value = data
@@ -83,7 +77,6 @@ export const useMapStore = defineStore('map', () => {
    * 移除图层
    */
   function removeLayer(id) {
-    _initManager()
     _manager.remove(id)
     _syncLayers()
   }
@@ -92,7 +85,6 @@ export const useMapStore = defineStore('map', () => {
    * 切换图层可见性
    */
   function toggleLayerVisibility(id) {
-    _initManager()
     _manager.toggle(id)
     _syncLayers()
   }
@@ -134,7 +126,6 @@ export const useMapStore = defineStore('map', () => {
    * 克隆图层
    */
   function cloneLayer(id) {
-    _initManager()
     const layer = _manager.get(id)
     if (layer) {
       const clone = layer.clone(`${layer.name} (副本)`)
