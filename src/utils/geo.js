@@ -372,3 +372,170 @@ export function stats(coords) {
     extentKm,
   }
 }
+
+// ============================================================
+//  GeoJSON 异步加载（Promise / async-await）
+// ============================================================
+
+/** GeoJSON 标准几何类型 */
+const GEO_TYPES = ['Point', 'MultiPoint', 'LineString', 'MultiLineString', 'Polygon', 'MultiPolygon', 'GeometryCollection']
+
+/**
+ * 验证是否为合法 GeoJSON 对象
+ * @param {object} obj
+ * @returns {{ valid: boolean, error?: string, type?: string }}
+ */
+export function isValidGeoJSON(obj) {
+  if (!obj || typeof obj !== 'object') return { valid: false, error: '不是有效的 JSON 对象' }
+  if (obj.type === 'FeatureCollection' && Array.isArray(obj.features)) {
+    return { valid: true, type: 'FeatureCollection' }
+  }
+  if (obj.type === 'Feature' && obj.geometry && typeof obj.geometry === 'object') {
+    return { valid: true, type: 'Feature' }
+  }
+  if (obj.type && GEO_TYPES.includes(obj.type) && Array.isArray(obj.coordinates)) {
+    return { valid: true, type: obj.type }
+  }
+  return { valid: false, error: `不支持的 GeoJSON 类型: ${obj.type || '未知'}` }
+}
+
+/**
+ * 异步从 URL 获取 GeoJSON
+ * @param {string} url
+ * @param {object} [opts]  fetch 选项
+ * @returns {Promise<{ ok: boolean, data?: object, error?: string, type?: string, count?: number }>}
+ */
+export async function fetchGeoJSON(url, opts = {}) {
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), opts.timeout ?? 15_000)
+
+  try {
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: { 'Accept': 'application/geo+json, application/json' },
+      ...opts,
+    })
+
+    if (!res.ok) {
+      return { ok: false, error: `HTTP ${res.status}: ${res.statusText}` }
+    }
+
+    const text = await res.text()
+    let data
+    try {
+      data = JSON.parse(text)
+    } catch {
+      return { ok: false, error: '响应不是合法 JSON' }
+    }
+
+    const validation = isValidGeoJSON(data)
+    if (!validation.valid) {
+      return { ok: false, error: validation.error }
+    }
+
+    const count = validation.type === 'FeatureCollection'
+      ? data.features.length
+      : validation.type === 'Feature' ? 1 : 0
+
+    return { ok: true, data, type: validation.type, count }
+  } catch (e) {
+    if (e.name === 'AbortError') {
+      return { ok: false, error: '请求超时' }
+    }
+    return { ok: false, error: `网络错误: ${e.message}` }
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+
+/**
+ * 异步读取本地文件为 GeoJSON（FileReader 封装）
+ * @param {File} file  来自 <input type="file">
+ * @returns {Promise<{ ok: boolean, data?: object, error?: string, type?: string, count?: number }>}
+ */
+export function readGeoJSONFile(file) {
+  return new Promise((resolve) => {
+    if (!file.name.endsWith('.json') && !file.name.endsWith('.geojson')) {
+      resolve({ ok: false, error: '请选择 .json 或 .geojson 文件' })
+      return
+    }
+
+    const reader = new FileReader()
+    reader.onload = (e) => {
+      try {
+        const data = JSON.parse(e.target.result)
+        const validation = isValidGeoJSON(data)
+        if (!validation.valid) {
+          resolve({ ok: false, error: validation.error })
+          return
+        }
+        const count = validation.type === 'FeatureCollection'
+          ? data.features.length
+          : validation.type === 'Feature' ? 1 : 0
+        resolve({ ok: true, data, type: validation.type, count })
+      } catch {
+        resolve({ ok: false, error: '文件内容不是合法 JSON' })
+      }
+    }
+    reader.onerror = () => resolve({ ok: false, error: '文件读取失败' })
+    reader.readAsText(file)
+  })
+}
+
+/**
+ * 提取 GeoJSON 中所有坐标点（展平）
+ * @param {object} geojson
+ * @returns {Array<[number,number]>}  [[lng,lat], ...]
+ */
+export function extractCoords(geojson) {
+  const pts = []
+
+  const extract = (coords) => {
+    if (!coords || !coords.length) return
+    if (typeof coords[0] === 'number') {
+      // [lng, lat] 或 [lng, lat, alt]
+      pts.push([coords[0], coords[1]])
+      return
+    }
+    // 嵌套数组
+    coords.forEach(extract)
+  }
+
+  const walk = (obj) => {
+    if (!obj) return
+    if (obj.type === 'FeatureCollection') {
+      obj.features?.forEach(walk)
+    } else if (obj.type === 'Feature') {
+      walk(obj.geometry)
+    } else if (obj.geometry) {
+      walk(obj.geometry)
+    } else if (obj.coordinates) {
+      extract(obj.coordinates)
+    }
+  }
+
+  walk(geojson)
+  return pts
+}
+
+/**
+ * 获取 GeoJSON 摘要信息
+ * @param {object} geojson
+ * @returns {{ type: string, count: number, coordCount: number, bbox: object|null }}
+ */
+export function geojsonSummary(geojson) {
+  const validation = isValidGeoJSON(geojson)
+  const coords = extractCoords(geojson)
+  let box = null
+  if (coords.length) {
+    // 转换为 [lat,lng] 格式给 bbox()
+    const latlngs = coords.map(([lng, lat]) => [lat, lng])
+    box = bbox(latlngs)
+  }
+  return {
+    type: validation.type || 'unknown',
+    count: validation.type === 'FeatureCollection' ? geojson.features?.length ?? 0 : 1,
+    coordCount: coords.length,
+    bbox: box,
+  }
+}

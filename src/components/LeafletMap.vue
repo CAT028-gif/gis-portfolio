@@ -62,6 +62,7 @@ let tileLayer = null
 let scaleControl = null
 let tileLoadTimer = null
 let tilesLoaded = 0
+let geoJSONLayer = null
 
 onMounted(() => {
   try {
@@ -193,9 +194,47 @@ async function locateMe() {
   }
 }
 
+function loadGeoJSON(data) {
+  if (!map) return
+  clearGeoJSON()
+  geoJSONLayer = L.geoJSON(data, {
+    style: {
+      color: '#e94560',
+      weight: 2,
+      fillColor: '#e94560',
+      fillOpacity: 0.15,
+    },
+    pointToLayer: (feature, latlng) => {
+      return L.circleMarker(latlng, {
+        radius: 6,
+        color: '#e94560',
+        fillColor: '#e94560',
+        fillOpacity: 0.6,
+        weight: 2,
+      })
+    },
+    onEachFeature: (feature, layer) => {
+      if (feature.properties) {
+        const props = Object.entries(feature.properties)
+          .slice(0, 5)
+          .map(([k, v]) => `<b>${k}:</b> ${v}`)
+          .join('<br/>')
+        layer.bindPopup(props || feature.geometry?.type)
+      }
+    },
+  }).addTo(map)
+  map.fitBounds(geoJSONLayer.getBounds(), { padding: [30, 30] })
+}
+
+function clearGeoJSON() {
+  geoJSONLayer?.remove()
+  geoJSONLayer = null
+}
+
 defineExpose({
   setCenter, addMarker, addCircle, fitBounds, getMap,
   setTileSource, getTileSources, locateMe,
+  loadGeoJSON, clearGeoJSON,
 })
 
 watch(() => props.center, (v) => map?.setView(v, props.zoom), { deep: true })

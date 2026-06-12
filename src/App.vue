@@ -4,6 +4,7 @@ import L from 'leaflet'
 import LeafletMap from './components/LeafletMap.vue'
 import SearchBar from './components/SearchBar.vue'
 import GeoPanel from './components/GeoPanel.vue'
+import GeoJSONLoader from './components/GeoJSONLoader.vue'
 import { distance, formatCoord } from './utils/geo.js'
 
 // -- 城市数据源 --
@@ -125,6 +126,10 @@ function onSearchResult({ lat, lng, name }) {
   clickInfo.value = `搜索结果: ${lat.toFixed(6)}, ${lng.toFixed(6)}`
 }
 
+function onGeoJSONLoaded(data) {
+  mapRef.value?.loadGeoJSON(data)
+}
+
 function zoomIn() {
   const map = mapRef.value?.getMap()
   if (map) map.setZoom(map.getZoom() + 1)
@@ -216,6 +221,11 @@ function toggleTheme() {
       <section class="panel">
         <h2 class="panel-title">地名搜索</h2>
         <SearchBar @select="onSearchResult" />
+      </section>
+
+      <section class="panel">
+        <h2 class="panel-title">GeoJSON 加载</h2>
+        <GeoJSONLoader @loaded="onGeoJSONLoaded" />
       </section>
 
       <section class="panel">
