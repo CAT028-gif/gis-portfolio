@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 
 const emit = defineEmits(['visibility-change', 'layer-changed'])
 
@@ -8,7 +8,8 @@ const props = defineProps({
   layers:  { type: Array, default: () => [] },
 })
 
-const expandedId = ref(null)       // 当前展开的图层 id
+const searchQuery = ref('')          // 图层搜索关键词
+const expandedId = ref(null)         // 当前展开的图层 id
 const filterKey = ref('')
 const filterValue = ref('')
 const filterMode = ref('exact')
@@ -21,6 +22,15 @@ const colors = [
 function layerColor(index) {
   return colors[index % colors.length]
 }
+
+// -- computed：搜索过滤后的图层列表 --
+const filteredLayers = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  if (!q) return props.layers
+  return props.layers.filter((layer) =>
+    layer.name.toLowerCase().includes(q),
+  )
+})
 
 function onVisibilityChange(layer) {
   emit('visibility-change', layer)
@@ -79,13 +89,34 @@ function toggleExpand(layer) {
 
 <template>
   <div class="lp">
+    <!-- ====== 图层搜索栏 ====== -->
+    <div v-if="layers.length > 0" class="lp-search">
+      <span class="lp-search-icon">&#x1F50D;</span>
+      <input
+        v-model="searchQuery"
+        class="lp-search-input"
+        placeholder="搜索图层..."
+        autocomplete="off"
+      />
+      <button
+        v-if="searchQuery"
+        class="lp-search-clear"
+        @click="searchQuery = ''"
+        title="清除"
+      >&#x2715;</button>
+    </div>
+
     <div v-if="layers.length === 0" class="lp-empty">
       暂无图层，加载 GeoJSON 数据后自动创建
     </div>
 
+    <div v-else-if="filteredLayers.length === 0" class="lp-empty">
+      无匹配图层 "{{ searchQuery }}"
+    </div>
+
     <!-- ====== v-for 图层列表 ====== -->
     <div
-      v-for="(layer, i) in layers"
+      v-for="(layer, i) in filteredLayers"
       :key="layer.id"
       class="lp-layer"
       :class="{
@@ -179,6 +210,61 @@ function toggleExpand(layer) {
 
 <style scoped>
 .lp { font-size: 11px; }
+
+/* ====== 搜索栏 ====== */
+.lp-search {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+  padding: 3px 6px;
+  border: 1px solid var(--color-input-border);
+  border-radius: 5px;
+  background: var(--color-input-bg);
+  transition: border-color 0.2s;
+}
+.lp-search:focus-within {
+  border-color: var(--color-accent);
+}
+.lp-search-icon {
+  font-size: 12px;
+  flex-shrink: 0;
+  opacity: 0.5;
+}
+.lp-search-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--color-input-text);
+  font-size: 10px;
+  padding: 2px 0;
+}
+.lp-search-input::placeholder {
+  color: var(--color-text-muted);
+}
+.lp-search-clear {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: 50%;
+  background: var(--color-text-muted);
+  color: var(--color-surface);
+  font-size: 9px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  line-height: 1;
+  opacity: 0.5;
+  transition: opacity 0.15s;
+}
+.lp-search-clear:hover {
+  opacity: 1;
+}
 
 .lp-empty {
   color: var(--color-text-muted);
