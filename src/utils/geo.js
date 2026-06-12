@@ -539,3 +539,230 @@ export function geojsonSummary(geojson) {
     bbox: box,
   }
 }
+
+// ============================================================
+//  要素集合处理（解构 / 展开 / map / filter / reduce）
+// ============================================================
+
+/**
+ * 按属性过滤要素
+ * @param {Array} features  Feature[] 或 FeatureCollection
+ * @param {(f, i) => boolean} predicate
+ * @returns {Array}
+ */
+export const filterFeatures = (features, predicate) => {
+  const list = features?.features ?? features ?? []
+  return list.filter(predicate)
+}
+
+/**
+ * 按属性值精确匹配过滤
+ * @param {Array} features
+ * @param {string} key   属性名
+ * @param {*} value      匹配值
+ * @returns {Array}
+ */
+export const where = (features, key, value) =>
+  filterFeatures(features, ({ properties }) => properties?.[key] === value)
+
+/**
+ * 按属性范围过滤（数值）
+ * @param {Array} features
+ * @param {string} key
+ * @param {number} min
+ * @param {number} max
+ * @returns {Array}
+ */
+export const whereBetween = (features, key, min, max) =>
+  filterFeatures(features, ({ properties }) => {
+    const v = properties?.[key]
+    return typeof v === 'number' && v >= min && v <= max
+  })
+
+/**
+ * 模糊匹配过滤（字符串包含）
+ * @param {Array} features
+ * @param {string} key
+ * @param {string} keyword
+ * @returns {Array}
+ */
+export const whereLike = (features, key, keyword) => {
+  const kw = keyword.toLowerCase()
+  return filterFeatures(features, ({ properties }) => {
+    const v = properties?.[key]
+    return typeof v === 'string' && v.toLowerCase().includes(kw)
+  })
+}
+
+/**
+ * 提取所有要素的某个属性值（去重）
+ * @param {Array} features
+ * @param {string} key
+ * @returns {Array}
+ */
+export const pluck = (features, key) =>
+  [...new Set(
+    filterFeatures(features, ({ properties }) => properties?.[key] != null)
+      .map(({ properties }) => properties[key])
+  )]
+
+/**
+ * 按属性分组
+ * @param {Array} features
+ * @param {string} key
+ * @returns {Record<string, Array>}
+ */
+export const groupBy = (features, key) =>
+  filterFeatures(features, () => true).reduce((acc, f) => {
+    const k = f.properties?.[key] ?? '__undefined__'
+    return { ...acc, [k]: [...(acc[k] ?? []), f] }
+  }, {})
+
+/**
+ * 转换要素为新数组（map）
+ * @param {Array} features
+ * @param {(f, i) => any} fn
+ * @returns {Array}
+ */
+export const mapFeatures = (features, fn) => {
+  const list = features?.features ?? features ?? []
+  return list.map(fn)
+}
+
+/**
+ * 要素集合 → 仅坐标数组（展平所有坐标点）
+ * @param {Array} features
+ * @returns {Array<[number,number]>}  [[lng,lat], ...]
+ */
+export const featuresToCoords = (features) => {
+  const list = features?.features ?? features ?? []
+  return list.flatMap(({ geometry }) => {
+    if (!geometry?.coordinates) return []
+    return extractCoords(geometry)
+  })
+}
+
+/**
+ * 要素集合 → 属性表 [{...properties, _id, _type}, ...]
+ * @param {Array} features
+ * @returns {Array<object>}
+ */
+export const toPropertyTable = (features, extraKeys = []) => {
+  const list = features?.features ?? features ?? []
+  return list.map(({ properties, geometry }, i) => ({
+    _id: i,
+    _type: geometry?.type ?? 'unknown',
+    ...properties,
+    ...Object.fromEntries(extraKeys.map((k) => [k, properties?.[k]]).filter(([, v]) => v !== undefined)),
+  }))
+}
+
+/**
+ * 要素集合统计聚合
+ * @param {Array} features
+ * @param {string} key  数值属性名
+ * @returns {{ count, sum, avg, min, max }}
+ */
+export const aggregate = (features, key) => {
+  const list = features?.features ?? features ?? []
+  const values = list
+    .map(({ properties }) => properties?.[key])
+    .filter((v) => typeof v === 'number')
+
+  if (!values.length) return { count: 0, sum: 0, avg: 0, min: 0, max: 0 }
+
+  const sum = values.reduce((a, b) => a + b, 0)
+  return {
+    count: values.length,
+    sum,
+    avg: sum / values.length,
+    min: Math.min(...values),
+    max: Math.max(...values),
+  }
+}
+
+/**
+ * 要素集合 → 计算几何中心（所有坐标的算术平均值）
+ * @param {Array} features
+ * @returns {[number,number]|null}  [lng, lat]
+ */
+export const collectionCenter = (features) => {
+  const coords = featuresToCoords(features)
+  if (!coords.length) return null
+  const [lngSum, latSum] = coords.reduce(
+    ([l, a], [lng, lat]) => [l + lng, a + lat],
+    [0, 0]
+  )
+  return [lngSum / coords.length, latSum / coords.length]
+}
+
+/**
+ * 对要素集合排序
+ * @param {Array} features
+ * @param {string} key       属性名
+ * @param {'asc'|'desc'} order
+ * @returns {Array}
+ */
+export const sortBy = (features, key, order = 'asc') => {
+  const list = [...(features?.features ?? features ?? [])]
+  const dir = order === 'desc' ? -1 : 1
+  return list.sort((a, b) => {
+    const va = a.properties?.[key] ?? 0
+    const vb = b.properties?.[key] ?? 0
+    return (va > vb ? 1 : va < vb ? -1 : 0) * dir
+  })
+}
+
+/**
+ * 要素集合分页
+ * @param {Array} features
+ * @param {number} page  从 1 开始
+ * @param {number} size  每页条数
+ * @returns {{ items: Array, total: number, page: number, pages: number }}
+ */
+export const paginate = (features, page = 1, size = 10) => {
+  const list = features?.features ?? features ?? []
+  const total = list.length
+  const pages = Math.ceil(total / size)
+  const start = (page - 1) * size
+  return {
+    items: list.slice(start, start + size),
+    total,
+    page,
+    pages,
+  }
+}
+
+/**
+ * 对比两个 FeatureCollection 的结构差异
+ * @param {object} a
+ * @param {object} b
+ * @returns {{ sameType, aCount, bCount, keysOnlyA, keysOnlyB, commonKeys }}
+ */
+export const diffCollections = (a, b) => {
+  const ka = pluck(a, null).length ? pluck(a, Object.keys(a?.features?.[0]?.properties ?? {})[0]) : []
+  const keysA = new Set(Object.keys(a?.features?.[0]?.properties ?? {}))
+  const keysB = new Set(Object.keys(b?.features?.[0]?.properties ?? {}))
+
+  return {
+    sameType: (a?.type === b?.type),
+    aCount: a?.features?.length ?? 0,
+    bCount: b?.features?.length ?? 0,
+    keysOnlyA: [...keysA].filter((k) => !keysB.has(k)),
+    keysOnlyB: [...keysB].filter((k) => !keysA.has(k)),
+    commonKeys: [...keysA].filter((k) => keysB.has(k)),
+  }
+}
+
+/**
+ * 要素集合 → 按几何类型统计
+ * @param {Array} features
+ * @returns {Record<string, number>}
+ */
+export const countByGeometryType = (features) => {
+  const list = features?.features ?? features ?? []
+  return list.reduce((acc, { geometry }) => {
+    const t = geometry?.type ?? 'Unknown'
+    return { ...acc, [t]: (acc[t] ?? 0) + 1 }
+  }, {})
+}
