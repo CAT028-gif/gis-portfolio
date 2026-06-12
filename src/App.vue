@@ -6,6 +6,9 @@ import SearchBar from './components/SearchBar.vue'
 import GeoPanel from './components/GeoPanel.vue'
 import GeoJSONLoader from './components/GeoJSONLoader.vue'
 import FeatureTable from './components/FeatureTable.vue'
+import LayerPanel from './components/LayerPanel.vue'
+import { LayerManager } from './models/Layer.js'
+import { Layer } from './models/Layer.js'
 import { distance, formatCoord } from './utils/geo.js'
 
 // -- 城市数据源 --
@@ -32,6 +35,7 @@ const activeTile = ref('gaode')
 const theme = ref('light')
 const sidebarOpen = ref(false)
 const geojsonData = ref(null)
+const layerManager = new LayerManager([], onLayerChanged)
 
 // -- 测量模式 --
 const measureMode = ref('none')          // 'none' | 'distance' | 'area'
@@ -130,7 +134,33 @@ function onSearchResult({ lat, lng, name }) {
 
 function onGeoJSONLoaded(data) {
   geojsonData.value = data
+  // 创建 Layer 并加入管理器
+  const name = data?.type === 'FeatureCollection'
+    ? `图层 ${layerManager.count + 1}`
+    : '单要素图层'
+  const layer = layerManager.add(data, name)
   mapRef.value?.loadGeoJSON(data)
+}
+
+function onLayerChanged() {
+  // 图层变更后刷新地图渲染
+  syncLayersToMap()
+}
+
+function onLayerVisibilityChange(layer) {
+  syncLayersToMap()
+}
+
+function onLayerZoomTo({ lng, lat }) {
+  mapRef.value?.setCenter(lat, lng, 10)
+}
+
+function syncLayersToMap() {
+  // 清除旧图层，重新渲染所有可见图层
+  mapRef.value?.clearGeoJSON()
+  layerManager.visibleLayers.forEach((layer) => {
+    mapRef.value?.loadGeoJSON(layer.data)
+  })
 }
 
 function zoomIn() {
@@ -234,6 +264,16 @@ function toggleTheme() {
       <section class="panel" v-if="geojsonData">
         <h2 class="panel-title">要素集合处理</h2>
         <FeatureTable :data="geojsonData" />
+      </section>
+
+      <section class="panel">
+        <h2 class="panel-title">图层管理</h2>
+        <LayerPanel
+          :manager="layerManager"
+          @visibility-change="onLayerVisibilityChange"
+          @layer-changed="onLayerChanged"
+          @zoom-to="onLayerZoomTo"
+        />
       </section>
 
       <section class="panel">
