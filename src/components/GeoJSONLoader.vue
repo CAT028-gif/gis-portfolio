@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { fetchGeoJSON, readGeoJSONFile, geojsonSummary } from '../utils/geo.js'
+import demoData from '../data/demo-geojson.js'
 
 const emit = defineEmits(['loaded'])
 
@@ -54,28 +55,19 @@ function onFileChange(e) {
   })
 }
 
-// -- 演示数据 --
-async function loadDemo() {
+// -- 演示数据（内嵌，零网络依赖） --
+function loadDemo() {
   loading.value = true
   error.value = ''
   summary.value = null
 
-  const path = '/johan/world.geo.json/master/countries.geo.json'
-  const demoUrl = import.meta.env.DEV
-    ? `/api/gh-raw${path}`
-    : `https://raw.githubusercontent.com${path}`
-
-  const result = await fetchGeoJSON(demoUrl)
-  loading.value = false
-
-  if (!result.ok) {
-    error.value = result.error
-    return
-  }
-
-  lastData.value = result.data
-  summary.value = geojsonSummary(result.data)
-  emit('loaded', result.data)
+  // 模拟异步加载，展示加载状态
+  setTimeout(() => {
+    lastData.value = demoData
+    summary.value = geojsonSummary(demoData)
+    emit('loaded', demoData)
+    loading.value = false
+  }, 300)
 }
 
 function clearError() {
@@ -112,7 +104,7 @@ defineExpose({ lastData })
 
     <!-- 演示按钮 -->
     <button class="gj-demo-btn" :disabled="loading" @click="loadDemo">
-      加载演示数据（世界地图）
+      加载演示数据（8 国简图）
     </button>
 
     <!-- 加载状态 -->
