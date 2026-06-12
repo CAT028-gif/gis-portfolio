@@ -44,6 +44,7 @@ const props = defineProps({
   minZoom: { type: Number, default: 3 },
   maxZoom: { type: Number, default: 18 },
   showScale: { type: Boolean, default: false },
+  cursor:       { type: String, default: '' },
   tileSource: {
     type: String,
     default: 'osm',
@@ -240,6 +241,9 @@ defineExpose({
 watch(() => props.center, (v) => map?.setView(v, props.zoom), { deep: true })
 watch(() => props.zoom, (v) => map?.setZoom(v))
 watch(() => props.tileSource, setTileSource)
+watch(() => props.cursor, (v) => {
+  if (v && map) map.getContainer().style.cursor = v
+})
 </script>
 
 <template>

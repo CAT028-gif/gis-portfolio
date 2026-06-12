@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import LeafletMap from '../components/LeafletMap.vue'
+import MapToolbar from '../components/MapToolbar.vue'
 import SearchBar from '../components/SearchBar.vue'
 import GeoPanel from '../components/GeoPanel.vue'
 import GeoJSONLoader from '../components/GeoJSONLoader.vue'
@@ -12,6 +13,7 @@ import { useLayers } from '../composables/useLayers.js'
 import { useMeasure } from '../composables/useMeasure.js'
 import { useTheme } from '../composables/useTheme.js'
 import { useMapControls } from '../composables/useMapControls.js'
+import { useTools } from '../composables/useTools.js'
 
 // -- 城市数据源 --
 const cities = [
@@ -47,6 +49,24 @@ const {
   loadGeoJSON, loadDemoData, syncToMap,
   onLayerChanged, onLayerVisibilityChange, onLayerZoomTo,
 } = useLayers(mapRef)
+const { activeTool, cursor, setTool, isMeasuring } = useTools(mapRef)
+
+// -- 工具栏 → 测量联动 --
+function onToolChange(toolId) {
+  setTool(toolId)
+  // 同步测量模式
+  if (toolId === 'distance') {
+    setMeasureMode('distance')
+  } else if (toolId === 'area') {
+    setMeasureMode('area')
+  } else {
+    // 切换到非测量工具时，如果当前在测量中则关闭
+    if (measureMode.value !== 'none') {
+      clearMeasure()
+      measureMode.value = 'none'
+    }
+  }
+}
 
 // -- 地图相关 --
 function switchCity(city) {
@@ -110,10 +130,18 @@ onMounted(() => {
         :zoom="13"
         :show-scale="true"
         :tile-source="store.activeTile"
+        :cursor="cursor"
         @ready="onReady"
         @click="onClick"
       />
     </main>
+
+    <!-- 浮动工具栏：地图左侧 -->
+    <MapToolbar
+      :active-tool="activeTool"
+      :measure-mode="measureMode"
+      @select-tool="onToolChange"
+    />
 
     <header class="topbar">
       <span class="topbar-icon">
@@ -341,6 +369,15 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
   inset: 0;
   width: 100%;
   height: 100%;
+}
+
+/* 工具栏定位：浮动在左侧 */
+:deep(.mt) {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 999;
 }
 
 .topbar {
