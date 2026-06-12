@@ -8,10 +8,12 @@ import GeoJSONLoader from './components/GeoJSONLoader.vue'
 import FeatureTable from './components/FeatureTable.vue'
 import LayerPanel from './components/LayerPanel.vue'
 import CoordDisplay from './components/CoordDisplay.vue'
-import { LayerManager } from './models/Layer.js'
-import { Layer } from './models/Layer.js'
+import { useMapStore } from './stores/mapStore.js'
 import { distance, formatCoord } from './utils/geo.js'
 import demoData from './data/demo-geojson.js'
+
+// -- Pinia store：全局地图 + 图层状态 --
+const store = useMapStore()
 
 // -- 城市数据源 --
 const cities = [
@@ -30,20 +32,11 @@ const tileOptions = [
 ]
 
 const mapRef = ref(null)
-const leafletMap = ref(null)  // 真实的 Leaflet L.map 实例，由 @ready 获取
 const clickInfo = ref('')
 const currentPos = ref([cities[0].lat, cities[0].lng])
 const activeCity = ref(cities[0].name)
-const activeTile = ref('gaode')
 const theme = ref('light')
 const sidebarOpen = ref(false)
-const geojsonData = ref(null)
-const layerManager = new LayerManager([], onLayerChanged)
-const reactiveLayers = ref([])   // 响应式图层列表，驱动 UI 更新
-
-// -- computed：统计可见图层数 --
-const visibleCount = computed(() => reactiveLayers.value.filter((l) => l.visible).length)
-const totalCount = computed(() => reactiveLayers.value.length)
 
 // -- 测量模式 --
 const measureMode = ref('none')          // 'none' | 'distance' | 'area'
@@ -108,12 +101,12 @@ function switchCity(city) {
 }
 
 function switchTile(key) {
-  activeTile.value = key
+  store.setTileSource(key)
   mapRef.value?.setTileSource(key)
 }
 
 function onReady(map) {
-  leafletMap.value = map   // 直接持有 L.map 实例，CoordDisplay 不再通过 Proxy 访问
+  store.setMapInstance(map)
   mapRef.value?.addMarker(39.9042, 116.4074).bindPopup('<b>北京</b><br/>首都').openPopup()
   mapRef.value?.addMarker(39.915, 116.404).bindPopup('故宫')
   mapRef.value?.addCircle(39.92, 116.39, 800, {
@@ -142,18 +135,11 @@ function onSearchResult({ lat, lng, name }) {
 }
 
 function onGeoJSONLoaded(data) {
-  geojsonData.value = data
-  // 创建 Layer 并加入管理器
-  const name = data?.type === 'FeatureCollection'
-    ? `图层 ${layerManager.count + 1}`
-    : '单要素图层'
-  const layer = layerManager.add(data, name)
+  const layer = store.addLayer(data)
   mapRef.value?.loadGeoJSON(data)
 }
 
 function onLayerChanged() {
-  // 同步响应式列表，触发 Vue 重渲染
-  reactiveLayers.value = layerManager.layers
   syncLayersToMap()
 }
 
@@ -166,9 +152,8 @@ function onLayerZoomTo({ lng, lat }) {
 }
 
 function syncLayersToMap() {
-  // 清除旧图层，重新渲染所有可见图层
   mapRef.value?.clearGeoJSON()
-  layerManager.visibleLayers.forEach((layer) => {
+  store.visibleLayers.forEach((layer) => {
     mapRef.value?.loadGeoJSON(layer.data)
   })
 }
@@ -207,7 +192,6 @@ function toggleTheme() {
 onMounted(() => {
   setTimeout(() => {
     onGeoJSONLoaded(demoData)
-    reactiveLayers.value = layerManager.layers
   }, 500)
 })
 </script>
@@ -221,7 +205,7 @@ onMounted(() => {
         :center="currentPos"
         :zoom="13"
         :show-scale="true"
-        :tile-source="activeTile"
+        :tile-source="store.activeTile"
         @ready="onReady"
         @click="onClick"
       />
@@ -279,21 +263,21 @@ onMounted(() => {
         <GeoJSONLoader @loaded="onGeoJSONLoaded" />
       </section>
 
-      <section class="panel" v-if="geojsonData">
+      <section class="panel" v-if="store.geojsonData">
         <h2 class="panel-title">要素集合处理</h2>
-        <FeatureTable :data="geojsonData" />
+        <FeatureTable :data="store.geojsonData" />
       </section>
 
       <section class="panel">
         <h2 class="panel-title">
           图层管理
-          <span class="panel-badge" v-if="totalCount">
-            {{ visibleCount }}/{{ totalCount }}
+          <span class="panel-badge" v-if="store.totalCount">
+            {{ store.visibleCount }}/{{ store.totalCount }}
           </span>
         </h2>
         <LayerPanel
-          :manager="layerManager"
-          :layers="reactiveLayers"
+          :manager="store.manager.value"
+          :layers="store.layers"
           @visibility-change="onLayerVisibilityChange"
           @layer-changed="onLayerChanged"
           @zoom-to="onLayerZoomTo"
@@ -332,7 +316,7 @@ onMounted(() => {
           <button
             v-for="t in tileOptions"
             :key="t.key"
-            :class="['tile-btn', { active: activeTile === t.key }]"
+            :class="['tile-btn', { active: store.activeTile === t.key }]"
             @click="switchTile(t.key)"
           >
             {{ t.label }}
@@ -357,10 +341,10 @@ onMounted(() => {
 
     <!-- ====== 状态栏：浮动叠加 ====== -->
     <footer class="statusbar">
-      <CoordDisplay :mapRef="mapRef" />
+      <CoordDisplay :map="store.mapInstance" />
       <span class="status-divider" />
-      <span class="status-layer" v-if="totalCount">
-        图层 {{ visibleCount }}/{{ totalCount }}
+      <span class="status-layer" v-if="store.totalCount">
+        图层 {{ store.visibleCount }}/{{ store.totalCount }}
       </span>
       <span class="status-copyright">
         &copy; 2026 GIS Map Viewer | Tile data &copy; OpenStreetMap contributors
