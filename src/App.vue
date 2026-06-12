@@ -5,6 +5,7 @@ import LeafletMap from './components/LeafletMap.vue'
 import SearchBar from './components/SearchBar.vue'
 import GeoPanel from './components/GeoPanel.vue'
 import GeoJSONLoader from './components/GeoJSONLoader.vue'
+import FeatureTable from './components/FeatureTable.vue'
 import { distance, formatCoord } from './utils/geo.js'
 
 // -- 城市数据源 --
@@ -30,6 +31,7 @@ const activeCity = ref(cities[0].name)
 const activeTile = ref('gaode')
 const theme = ref('light')
 const sidebarOpen = ref(false)
+const geojsonData = ref(null)
 
 // -- 测量模式 --
 const measureMode = ref('none')          // 'none' | 'distance' | 'area'
@@ -127,6 +129,7 @@ function onSearchResult({ lat, lng, name }) {
 }
 
 function onGeoJSONLoaded(data) {
+  geojsonData.value = data
   mapRef.value?.loadGeoJSON(data)
 }
 
@@ -226,6 +229,11 @@ function toggleTheme() {
       <section class="panel">
         <h2 class="panel-title">GeoJSON 加载</h2>
         <GeoJSONLoader @loaded="onGeoJSONLoaded" />
+      </section>
+
+      <section class="panel" v-if="geojsonData">
+        <h2 class="panel-title">要素集合处理</h2>
+        <FeatureTable :data="geojsonData" />
       </section>
 
       <section class="panel">
