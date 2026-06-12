@@ -25,6 +25,11 @@ const currentPos = ref([cities[0].lat, cities[0].lng])
 const activeCity = ref(cities[0].name)
 const activeTile = ref('gaode')
 const theme = ref('light')
+const sidebarOpen = ref(false)
+
+function toggleSidebar() {
+  sidebarOpen.value = !sidebarOpen.value
+}
 
 function switchCity(city) {
   currentPos.value = [city.lat, city.lng]
@@ -117,6 +122,9 @@ function toggleTheme() {
       </span>
       <h1 class="topbar-title">GIS Map Viewer</h1>
       <div class="topbar-divider" />
+      <button class="hamburger" @click="toggleSidebar" title="切换面板">
+        <span></span><span></span><span></span>
+      </button>
       <nav class="topbar-nav">
         <button v-for="city in cities" :key="city.name"
           :class="{ active: activeCity === city.name }"
@@ -146,7 +154,7 @@ function toggleTheme() {
     </header>
 
     <!-- ====== 侧边栏：浮动叠加 ====== -->
-    <aside class="sidebar">
+    <aside :class="['sidebar', { open: sidebarOpen }]">
       <section class="panel">
         <h2 class="panel-title">地名搜索</h2>
         <SearchBar @select="onSearchResult" />
@@ -697,5 +705,188 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
   background: var(--color-border);
   margin: 0 auto;
   width: calc(100% - 20px);
+}
+
+/* ====== 汉堡按钮（移动端可见） ====== */
+.hamburger {
+  display: none;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.2s ease;
+  flex-shrink: 0;
+}
+
+.hamburger:hover {
+  background: var(--color-divider);
+}
+
+.hamburger span {
+  display: block;
+  width: 16px;
+  height: 2px;
+  background: var(--color-topbar-btn);
+  border-radius: 1px;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ====== 响应式适配 ====== */
+
+/* 平板 (< 768px) */
+@media (max-width: 768px) {
+  .topbar {
+    left: 8px;
+    right: 8px;
+    transform: none;
+    height: 34px;
+    padding: 0 4px 0 10px;
+  }
+
+  .topbar-title {
+    font-size: 12px;
+  }
+
+  .topbar-nav button {
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+
+  .topbar-divider {
+    margin: 0 6px;
+  }
+
+  .sidebar {
+    width: 160px;
+    padding: 8px;
+    top: 50px;
+  }
+
+  .statusbar {
+    font-size: 10px;
+    gap: 12px;
+    padding: 2px 10px;
+    height: 20px;
+  }
+}
+
+/* 手机 (< 576px) */
+@media (max-width: 576px) {
+  /* 汉堡按钮显示 */
+  .hamburger {
+    display: flex;
+  }
+
+  /* 顶栏：隐藏城市按钮，保留汉堡 + 标题 + 操作按钮 */
+  .topbar-nav {
+    display: none;
+  }
+
+  .topbar {
+    left: 6px;
+    right: 6px;
+    top: 6px;
+    height: 32px;
+    padding: 0 3px 0 8px;
+    border-radius: 8px;
+  }
+
+  .topbar-title {
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100px;
+  }
+
+  .topbar-divider {
+    margin: 0 4px;
+  }
+
+  .tb-btn {
+    width: 26px;
+    height: 26px;
+  }
+
+  .theme-toggle {
+    font-size: 15px;
+  }
+
+  /* 侧边栏：默认滑出屏幕，按下汉堡滑入 */
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 240px;
+    max-height: 100vh;
+    border-radius: 0;
+    padding: 48px 12px 12px;
+    transform: translateX(-100%);
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 1001;
+    overflow-y: auto;
+  }
+
+  .sidebar.open {
+    transform: translateX(0);
+  }
+
+  /* 侧边栏打开时加遮罩 */
+  .sidebar.open::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.35);
+    z-index: -1;
+  }
+
+  .panel-title {
+    font-size: 11px;
+  }
+
+  /* 状态栏：只有坐标，隐藏版权文字 */
+  .statusbar {
+    left: 6px;
+    right: 6px;
+    transform: none;
+    bottom: 6px;
+    font-size: 10px;
+    gap: 0;
+    padding: 2px 8px;
+    height: 18px;
+    border-radius: 4px;
+  }
+
+  .status-copyright {
+    display: none;
+  }
+
+  /* 缩放控件：更紧凑 */
+  .zoom-control {
+    right: 8px;
+    bottom: 34px;
+    border-radius: 8px;
+  }
+
+  .zoom-btn {
+    height: 30px;
+    padding: 0 8px 0 6px;
+  }
+
+  .zoom-label {
+    font-size: 10px;
+  }
+
+  .zoom-btn svg {
+    width: 13px;
+    height: 13px;
+  }
 }
 </style>
