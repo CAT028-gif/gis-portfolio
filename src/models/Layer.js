@@ -16,9 +16,9 @@ export class Layer {
   /** @type {'FeatureCollection'|'Feature'|'Geometry'} */
   type
   /** @type {object} GeoJSON 原始数据 */
-  #raw
+  _raw
   /** @type {boolean} */
-  #visible = true
+  _visible
   /** @type {number} 0-1 */
   opacity = 1.0
   /** @type {object} Leaflet 样式 */
@@ -40,22 +40,22 @@ export class Layer {
     this.id = opts.id ?? `layer_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
     this.name = name
     this.type = geojson?.type ?? 'unknown'
-    this.#raw = geojson
+    this._raw = geojson
     this.opacity = opts.opacity ?? 1.0
     this.style = { ...this.style, ...opts.style }
     this.meta = { ...opts.meta }
-    this.#visible = opts.visible ?? true
+    this._visible = opts.visible ?? true
   }
 
   // ========== 属性访问器 ==========
 
   /** 原始 GeoJSON 数据 */
-  get data() { return this.#raw }
+  get data() { return this._raw }
 
   /** 要素数组 */
   get features() {
-    if (this.#raw?.type === 'FeatureCollection') return this.#raw.features ?? []
-    if (this.#raw?.type === 'Feature') return [this.#raw]
+    if (this._raw?.type === 'FeatureCollection') return this._raw.features ?? []
+    if (this._raw?.type === 'Feature') return [this._raw]
     return []
   }
 
@@ -63,8 +63,8 @@ export class Layer {
   get count() { return this.features.length }
 
   /** 可见性 */
-  get visible() { return this.#visible }
-  set visible(v) { this.#visible = !!v }
+  get visible() { return this._visible }
+  set visible(v) { this._visible = !!v }
 
   /** 坐标点数 */
   get coordCount() {
@@ -111,7 +111,7 @@ export class Layer {
    */
   filterWhere(key, value) {
     const filtered = where(this.features, key, value)
-    return this.#cloneWithFeatures(filtered, `${this.name} (${key}=${value})`)
+    return this._cloneWithFeatures(filtered, `${this.name} (${key}=${value})`)
   }
 
   /**
@@ -122,7 +122,7 @@ export class Layer {
    */
   filterLike(key, keyword) {
     const filtered = whereLike(this.features, key, keyword)
-    return this.#cloneWithFeatures(filtered, `${this.name} (${key}~${keyword})`)
+    return this._cloneWithFeatures(filtered, `${this.name} (${key}~${keyword})`)
   }
 
   /**
@@ -134,7 +134,7 @@ export class Layer {
    */
   filterBetween(key, min, max) {
     const filtered = whereBetween(this.features, key, min, max)
-    return this.#cloneWithFeatures(filtered, `${this.name} (${key} ${min}-${max})`)
+    return this._cloneWithFeatures(filtered, `${this.name} (${key} ${min}-${max})`)
   }
 
   /**
@@ -145,7 +145,7 @@ export class Layer {
    */
   filter(predicate, suffix = 'filtered') {
     const filtered = filterFeatures(this.features, predicate)
-    return this.#cloneWithFeatures(filtered, `${this.name} (${suffix})`)
+    return this._cloneWithFeatures(filtered, `${this.name} (${suffix})`)
   }
 
   /**
@@ -153,13 +153,13 @@ export class Layer {
    * @param {object} feature
    */
   addFeature(feature) {
-    if (this.#raw?.type === 'FeatureCollection') {
-      this.#raw.features.push(feature)
+    if (this._raw?.type === 'FeatureCollection') {
+      this._raw.features.push(feature)
     } else {
       // 单 Feature → 升级为 FeatureCollection
-      this.#raw = {
+      this._raw = {
         type: 'FeatureCollection',
-        features: [this.#raw, feature].filter(Boolean),
+        features: [this._raw, feature].filter(Boolean),
       }
     }
   }
@@ -177,7 +177,7 @@ export class Layer {
     }
     if (target?.key && target?.value !== undefined) {
       const before = features.length
-      this.#raw = { type: 'FeatureCollection', features: features.filter(
+      this._raw = { type: 'FeatureCollection', features: features.filter(
         ({ properties }) => properties?.[target.key] !== target.value
       )}
       return before - this.features.length
@@ -210,20 +210,20 @@ export class Layer {
 
   /** 导出为 GeoJSON 对象 */
   toGeoJSON() {
-    return this.#raw
+    return this._raw
   }
 
   /** 导出为 JSON 字符串 */
   toJSON() {
-    return JSON.stringify(this.#raw, null, 2)
+    return JSON.stringify(this._raw, null, 2)
   }
 
   /** 克隆 */
   clone(name) {
-    return new Layer(structuredClone(this.#raw), name ?? this.name, {
+    return new Layer(structuredClone(this._raw), name ?? this.name, {
       style: { ...this.style },
       opacity: this.opacity,
-      visible: this.#visible,
+      visible: this._visible,
       meta: { ...this.meta },
     })
   }
@@ -231,14 +231,14 @@ export class Layer {
   // ========== 私有方法 ==========
 
   /** 用新要素数组创建 Layer */
-  #cloneWithFeatures(features, name) {
+  _cloneWithFeatures(features, name) {
     return new Layer(
       { type: 'FeatureCollection', features },
       name,
       {
         style: { ...this.style },
         opacity: this.opacity,
-        visible: this.#visible,
+        visible: this._visible,
         meta: { ...this.meta },
       }
     )
@@ -251,24 +251,24 @@ export class Layer {
 
 export class LayerManager {
   /** @type {Layer[]} */
-  #layers = []
+  _layers = []
   /** 变更回调 */
-  #onChange = null
+  _onChange = null
 
   /**
    * @param {Layer[]} [layers]  初始图层
    * @param {() => void} [onChange] 图层变更回调
    */
   constructor(layers = [], onChange) {
-    this.#layers = [...layers]
-    this.#onChange = onChange ?? null
+    this._layers = [...layers]
+    this._onChange = onChange ?? null
   }
 
   // ========== 属性 ==========
 
-  get layers() { return [...this.#layers] }
-  get count() { return this.#layers.length }
-  get visibleLayers() { return this.#layers.filter((l) => l.visible) }
+  get layers() { return [...this._layers] }
+  get count() { return this._layers.length }
+  get visibleLayers() { return this._layers.filter((l) => l.visible) }
 
   // ========== CRUD ==========
 
@@ -280,8 +280,8 @@ export class LayerManager {
    */
   add(layer, name) {
     const l = layer instanceof Layer ? layer : new Layer(layer, name)
-    this.#layers.push(l)
-    this.#notify()
+    this._layers.push(l)
+    this._notify()
     return l
   }
 
@@ -291,10 +291,10 @@ export class LayerManager {
    * @returns {boolean}
    */
   remove(id) {
-    const idx = this.#layers.findIndex((l) => l.id === id)
+    const idx = this._layers.findIndex((l) => l.id === id)
     if (idx === -1) return false
-    this.#layers.splice(idx, 1)
-    this.#notify()
+    this._layers.splice(idx, 1)
+    this._notify()
     return true
   }
 
@@ -304,7 +304,7 @@ export class LayerManager {
    * @returns {Layer|undefined}
    */
   get(id) {
-    return this.#layers.find((l) => l.id === id)
+    return this._layers.find((l) => l.id === id)
   }
 
   /**
@@ -313,13 +313,13 @@ export class LayerManager {
    * @returns {Layer[]}
    */
   findByName(name) {
-    return this.#layers.filter((l) => l.name.includes(name))
+    return this._layers.filter((l) => l.name.includes(name))
   }
 
   /** 清空所有图层 */
   clear() {
-    this.#layers = []
-    this.#notify()
+    this._layers = []
+    this._notify()
   }
 
   // ========== 层级操作 ==========
@@ -329,10 +329,10 @@ export class LayerManager {
    * @param {string} id
    */
   moveUp(id) {
-    const idx = this.#layers.findIndex((l) => l.id === id)
+    const idx = this._layers.findIndex((l) => l.id === id)
     if (idx <= 0) return
-    [this.#layers[idx - 1], this.#layers[idx]] = [this.#layers[idx], this.#layers[idx - 1]]
-    this.#notify()
+    [this._layers[idx - 1], this._layers[idx]] = [this._layers[idx], this._layers[idx - 1]]
+    this._notify()
   }
 
   /**
@@ -340,10 +340,10 @@ export class LayerManager {
    * @param {string} id
    */
   moveDown(id) {
-    const idx = this.#layers.findIndex((l) => l.id === id)
-    if (idx === -1 || idx >= this.#layers.length - 1) return
-    [this.#layers[idx], this.#layers[idx + 1]] = [this.#layers[idx + 1], this.#layers[idx]]
-    this.#notify()
+    const idx = this._layers.findIndex((l) => l.id === id)
+    if (idx === -1 || idx >= this._layers.length - 1) return
+    [this._layers[idx], this._layers[idx + 1]] = [this._layers[idx + 1], this._layers[idx]]
+    this._notify()
   }
 
   /**
@@ -351,11 +351,11 @@ export class LayerManager {
    * @param {string} id
    */
   bringToFront(id) {
-    const idx = this.#layers.findIndex((l) => l.id === id)
+    const idx = this._layers.findIndex((l) => l.id === id)
     if (idx === -1) return
-    const [layer] = this.#layers.splice(idx, 1)
-    this.#layers.push(layer)
-    this.#notify()
+    const [layer] = this._layers.splice(idx, 1)
+    this._layers.push(layer)
+    this._notify()
   }
 
   // ========== 可见性 ==========
@@ -368,20 +368,20 @@ export class LayerManager {
     const layer = this.get(id)
     if (layer) {
       layer.visible = !layer.visible
-      this.#notify()
+      this._notify()
     }
   }
 
   /** 全部显示 */
   showAll() {
-    this.#layers.forEach((l) => (l.visible = true))
-    this.#notify()
+    this._layers.forEach((l) => (l.visible = true))
+    this._notify()
   }
 
   /** 全部隐藏 */
   hideAll() {
-    this.#layers.forEach((l) => (l.visible = false))
-    this.#notify()
+    this._layers.forEach((l) => (l.visible = false))
+    this._notify()
   }
 
   // ========== 查询 ==========
@@ -392,7 +392,7 @@ export class LayerManager {
    */
   allPropertyKeys() {
     const keys = new Set()
-    this.#layers.forEach((l) => l.propertyKeys().forEach((k) => keys.add(k)))
+    this._layers.forEach((l) => l.propertyKeys().forEach((k) => keys.add(k)))
     return [...keys]
   }
 
@@ -401,12 +401,12 @@ export class LayerManager {
    * @param {(layer: Layer, index: number) => void} fn
    */
   forEach(fn) {
-    this.#layers.forEach(fn)
+    this._layers.forEach(fn)
   }
 
   // ========== 内部 ==========
 
   #notify() {
-    this.#onChange?.()
+    this._onChange?.()
   }
 }
