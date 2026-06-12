@@ -1,7 +1,10 @@
 <script setup>
 import { ref } from 'vue'
+import L from 'leaflet'
 import LeafletMap from './components/LeafletMap.vue'
 import SearchBar from './components/SearchBar.vue'
+import GeoPanel from './components/GeoPanel.vue'
+import { distance, formatCoord } from './utils/geo.js'
 
 // -- 城市数据源 --
 const cities = [
@@ -26,6 +29,58 @@ const activeCity = ref(cities[0].name)
 const activeTile = ref('gaode')
 const theme = ref('light')
 const sidebarOpen = ref(false)
+
+// -- 测量模式 --
+const measureMode = ref('none')          // 'none' | 'distance' | 'area'
+const measurePoints = ref([])            // [[lat,lng], ...]
+const measureMarkers = ref([])           // Leaflet marker 引用
+
+function setMeasureMode(mode) {
+  if (measureMode.value === mode) {
+    measureMode.value = 'none'
+    clearMeasure()
+  } else {
+    measureMode.value = mode
+    clearMeasure()
+  }
+}
+
+function addMeasurePoint(lat, lng) {
+  measurePoints.value.push([lat, lng])
+  const m = mapRef.value?.addMarker(lat, lng, {
+    icon: L.divIcon({
+      className: 'measure-marker',
+      html: `<span>${measurePoints.value.length}</span>`,
+      iconSize: [22, 22],
+      iconAnchor: [11, 11],
+    }),
+  })
+  if (m) {
+    measureMarkers.value.push(m)
+    m.bindPopup(`<b>P${measurePoints.value.length}</b><br/>${formatCoord([lat, lng])}`)
+  }
+}
+
+function clearMeasure() {
+  measureMarkers.value.forEach((m) => m.remove?.())
+  measureMarkers.value = []
+  measurePoints.value = []
+}
+
+function removeMeasurePoint(idx) {
+  measureMarkers.value[idx]?.remove?.()
+  measureMarkers.value.splice(idx, 1)
+  measurePoints.value.splice(idx, 1)
+  // 重新编号
+  measureMarkers.value.forEach((m, i) => {
+    m.setIcon(L.divIcon({
+      className: 'measure-marker',
+      html: `<span>${i + 1}</span>`,
+      iconSize: [22, 22],
+      iconAnchor: [11, 11],
+    }))
+  })
+}
 
 function toggleSidebar() {
   sidebarOpen.value = !sidebarOpen.value
@@ -54,6 +109,9 @@ function onReady() {
 
 function onClick(e) {
   clickInfo.value = `点击坐标: ${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}`
+  if (measureMode.value !== 'none') {
+    addMeasurePoint(e.latlng.lat, e.latlng.lng)
+  }
 }
 
 function locateMe() {
@@ -158,6 +216,32 @@ function toggleTheme() {
       <section class="panel">
         <h2 class="panel-title">地名搜索</h2>
         <SearchBar @select="onSearchResult" />
+      </section>
+
+      <section class="panel">
+        <h2 class="panel-title">GIS 测量</h2>
+        <div class="measure-toggle">
+          <button
+            :class="['measure-btn', { active: measureMode === 'distance' }]"
+            @click="setMeasureMode('distance')"
+          >
+            距离
+          </button>
+          <button
+            :class="['measure-btn', { active: measureMode === 'area' }]"
+            @click="setMeasureMode('area')"
+          >
+            面积
+          </button>
+        </div>
+        <GeoPanel
+          v-if="measureMode !== 'none'"
+          :mode="measureMode"
+          :points="measurePoints"
+          @clear="clearMeasure"
+          @remove-point="removeMeasurePoint"
+        />
+        <div v-else class="geo-empty-hint">点击上方按钮开始测量</div>
       </section>
 
       <section class="panel">
@@ -303,6 +387,25 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
   --shadow-md:            0 2px 14px rgba(0,0,0,0.35);
   --shadow-lg:            0 4px 20px rgba(0,0,0,0.45);
   --shadow-xl:            0 4px 28px rgba(0,0,0,0.55);
+}
+
+/* ====== 测量标记点 ====== */
+.measure-marker {
+  background: transparent !important;
+  border: none !important;
+}
+.measure-marker span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  background: var(--color-accent);
+  color: #fff;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.3);
 }
 </style>
 
@@ -615,6 +718,43 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
   height: 12px;
   border-radius: 3px;
   flex-shrink: 0;
+}
+
+/* ====== 测量模式 ====== */
+.measure-toggle {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.measure-btn {
+  flex: 1;
+  padding: 4px 0;
+  border: 1px solid var(--color-tile-btn-border);
+  border-radius: 4px;
+  background: var(--color-tile-btn-bg);
+  color: var(--color-tile-btn-text);
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.measure-btn:hover {
+  background: var(--color-tile-btn-hover);
+  border-color: var(--color-text-muted);
+}
+
+.measure-btn.active {
+  background: var(--color-accent-bg);
+  color: var(--color-accent);
+  border-color: var(--color-accent-bg);
+  font-weight: 600;
+}
+
+.geo-empty-hint {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-style: italic;
 }
 
 /* ====== 状态栏：浮动叠加 ====== */
