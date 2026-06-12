@@ -37,6 +37,7 @@ const theme = ref('light')
 const sidebarOpen = ref(false)
 const geojsonData = ref(null)
 const layerManager = new LayerManager([], onLayerChanged)
+const reactiveLayers = ref([])   // 响应式图层列表，驱动 UI 更新
 
 // -- 测量模式 --
 const measureMode = ref('none')          // 'none' | 'distance' | 'area'
@@ -144,7 +145,8 @@ function onGeoJSONLoaded(data) {
 }
 
 function onLayerChanged() {
-  // 图层变更后刷新地图渲染
+  // 同步响应式列表，触发 Vue 重渲染
+  reactiveLayers.value = layerManager.layers
   syncLayersToMap()
 }
 
@@ -196,8 +198,10 @@ function toggleTheme() {
 
 // -- 初始化：预加载演示数据，图层管理立即可用 --
 onMounted(() => {
-  // 延迟加载，等地图 ready 后渲染
-  setTimeout(() => onGeoJSONLoaded(demoData), 500)
+  setTimeout(() => {
+    onGeoJSONLoaded(demoData)
+    reactiveLayers.value = layerManager.layers
+  }, 500)
 })
 </script>
 
@@ -277,6 +281,7 @@ onMounted(() => {
         <h2 class="panel-title">图层管理</h2>
         <LayerPanel
           :manager="layerManager"
+          :layers="reactiveLayers"
           @visibility-change="onLayerVisibilityChange"
           @layer-changed="onLayerChanged"
           @zoom-to="onLayerZoomTo"

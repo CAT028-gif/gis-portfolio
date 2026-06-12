@@ -5,6 +5,7 @@ const emit = defineEmits(['visibility-change', 'layer-changed'])
 
 const props = defineProps({
   manager: { type: Object, required: true },
+  layers:  { type: Array, default: () => [] },
 })
 
 const filterKey = ref('')
@@ -72,10 +73,10 @@ function onZoomTo(layer) {
 
 <template>
   <div class="lp">
-    <div v-if="manager.count === 0" class="lp-empty">暂无图层，加载 GeoJSON 数据后自动创建</div>
+    <div v-if="layers.length === 0" class="lp-empty">暂无图层，加载 GeoJSON 数据后自动创建</div>
 
     <div
-      v-for="(layer, i) in manager.layers"
+      v-for="(layer, i) in layers"
       :key="layer.id"
       class="lp-layer"
       :class="{ hidden: !layer.visible }"
