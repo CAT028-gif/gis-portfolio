@@ -406,7 +406,7 @@ export class LayerManager {
 
   // ========== 内部 ==========
 
-  #notify() {
+  _notify() {
     this._onChange?.()
   }
 }

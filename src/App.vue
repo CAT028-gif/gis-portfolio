@@ -7,6 +7,7 @@ import GeoPanel from './components/GeoPanel.vue'
 import GeoJSONLoader from './components/GeoJSONLoader.vue'
 import FeatureTable from './components/FeatureTable.vue'
 import LayerPanel from './components/LayerPanel.vue'
+import CoordDisplay from './components/CoordDisplay.vue'
 import { LayerManager } from './models/Layer.js'
 import { Layer } from './models/Layer.js'
 import { distance, formatCoord } from './utils/geo.js'
@@ -345,8 +346,7 @@ onMounted(() => {
 
     <!-- ====== 状态栏：浮动叠加 ====== -->
     <footer class="statusbar">
-      <span class="status-coord" v-if="clickInfo">{{ clickInfo }}</span>
-      <span class="status-coord" v-else>点击地图获取坐标</span>
+      <CoordDisplay :mapRef="mapRef" />
       <span class="status-copyright">
         &copy; 2026 GIS Map Viewer | Tile data &copy; OpenStreetMap contributors
       </span>
@@ -835,9 +835,9 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 24px;
-  padding: 3px 14px;
-  height: 22px;
+  gap: 16px;
+  padding: 4px 14px;
+  min-height: 26px;
   background: var(--color-statusbar-bg);
   backdrop-filter: blur(8px);
   border-radius: 6px;
