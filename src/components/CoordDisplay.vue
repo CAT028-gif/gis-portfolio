@@ -1,8 +1,8 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, watch, onUnmounted } from 'vue'
 
 const props = defineProps({
-  mapRef: { type: Object, default: null },
+  map: { type: Object, default: null },
 })
 
 const lng = ref(null)
@@ -33,94 +33,92 @@ function onMouseMove(e) {
 }
 
 function onZoomEnd() {
-  const map = props.mapRef?.getMap?.()
-  if (map) zoom.value = map.getZoom()
+  if (props.map) zoom.value = props.map.getZoom()
 }
 
-let map = null
+// -- 监听 map prop，map 就绪后绑定事件 --
+let mapRef = null
 
-onMounted(() => {
-  map = props.mapRef?.getMap?.()
-  if (!map) return
-
-  zoom.value = map.getZoom()
-  map.on('mousemove', onMouseMove)
-  map.on('zoomend', onZoomEnd)
-})
+watch(
+  () => props.map,
+  (newMap, oldMap) => {
+    // 先解绑旧的
+    if (oldMap) {
+      oldMap.off('mousemove', onMouseMove)
+      oldMap.off('zoomend', onZoomEnd)
+    }
+    // 绑定新的
+    if (newMap) {
+      mapRef = newMap
+      zoom.value = newMap.getZoom()
+      newMap.on('mousemove', onMouseMove)
+      newMap.on('zoomend', onZoomEnd)
+    }
+  },
+  { immediate: true },
+)
 
 onUnmounted(() => {
-  map?.off('mousemove', onMouseMove)
-  map?.off('zoomend', onZoomEnd)
+  if (mapRef) {
+    mapRef.off('mousemove', onMouseMove)
+    mapRef.off('zoomend', onZoomEnd)
+  }
 })
 </script>
 
 <template>
-  <div class="cd">
-    <div class="cd-item cd-zoom">
-      <span class="cd-label">Z</span>
-      <span class="cd-val">{{ zoom ?? '--' }}</span>
-    </div>
-    <div class="cd-item cd-lng">
-      <span class="cd-label">经度</span>
-      <span class="cd-val">{{ formatDD(lng, false) }}</span>
-      <span class="cd-dms">{{ formatDMS(lng, false) }}</span>
-    </div>
-    <div class="cd-item cd-lat">
-      <span class="cd-label">纬度</span>
-      <span class="cd-val">{{ formatDD(lat, true) }}</span>
-      <span class="cd-dms">{{ formatDMS(lat, true) }}</span>
-    </div>
-  </div>
+  <span class="coords">
+    <span class="coord-item">Z <strong>{{ zoom ?? '--' }}</strong></span>
+    <span class="coord-divider">|</span>
+    <span class="coord-item">
+      <span class="coord-label">经度</span>
+      <strong>{{ formatDD(lng, false) }}</strong>
+      <span class="coord-dms">{{ formatDMS(lng, false) }}</span>
+    </span>
+    <span class="coord-divider">|</span>
+    <span class="coord-item">
+      <span class="coord-label">纬度</span>
+      <strong>{{ formatDD(lat, true) }}</strong>
+      <span class="coord-dms">{{ formatDMS(lat, true) }}</span>
+    </span>
+  </span>
 </template>
 
 <style scoped>
-.cd {
+.coords {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 0 8px;
-  height: 100%;
-  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
-  font-size: 11px;
-  color: var(--color-text);
-}
-
-.cd-item {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+  gap: 6px;
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 10px;
+  color: var(--color-statusbar-text);
   white-space: nowrap;
 }
 
-.cd-label {
+.coord-item strong {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.coord-label {
+  margin-right: 3px;
+  color: var(--color-text-muted);
+}
+
+.coord-dms {
+  margin-left: 4px;
   color: var(--color-text-muted);
   font-size: 9px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
-.cd-val {
-  color: var(--color-accent);
-  font-weight: 600;
-  min-width: 90px;
-}
-
-.cd-dms {
+.coord-divider {
   color: var(--color-text-muted);
-  font-size: 10px;
-  min-width: 110px;
+  opacity: 0.3;
 }
 
-.cd-zoom .cd-val {
-  min-width: 18px;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-/* 响应式 */
-@media (max-width: 640px) {
-  .cd { gap: 6px; font-size: 10px; }
-  .cd-dms { display: none; }
-  .cd-val { min-width: 75px; }
+@media (max-width: 768px) {
+  .coord-dms {
+    display: none;
+  }
 }
 </style>

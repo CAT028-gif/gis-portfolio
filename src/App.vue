@@ -30,6 +30,7 @@ const tileOptions = [
 ]
 
 const mapRef = ref(null)
+const leafletMap = ref(null)  // 真实的 Leaflet L.map 实例，由 @ready 获取
 const clickInfo = ref('')
 const currentPos = ref([cities[0].lat, cities[0].lng])
 const activeCity = ref(cities[0].name)
@@ -111,7 +112,8 @@ function switchTile(key) {
   mapRef.value?.setTileSource(key)
 }
 
-function onReady() {
+function onReady(map) {
+  leafletMap.value = map   // 直接持有 L.map 实例，CoordDisplay 不再通过 Proxy 访问
   mapRef.value?.addMarker(39.9042, 116.4074).bindPopup('<b>北京</b><br/>首都').openPopup()
   mapRef.value?.addMarker(39.915, 116.404).bindPopup('故宫')
   mapRef.value?.addCircle(39.92, 116.39, 800, {
