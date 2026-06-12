@@ -13,6 +13,11 @@ export default defineConfig({
           'User-Agent': 'GISMapViewer/1.0',
         },
       },
+      '/api/gh-raw': {
+        target: 'https://raw.githubusercontent.com',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/gh-raw/, ''),
+      },
     },
   },
 })

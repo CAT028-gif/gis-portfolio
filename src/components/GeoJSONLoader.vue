@@ -60,7 +60,11 @@ async function loadDemo() {
   error.value = ''
   summary.value = null
 
-  const demoUrl = 'https://raw.githubusercontent.com/johan/world.geo.json/master/countries.geo.json'
+  const path = '/johan/world.geo.json/master/countries.geo.json'
+  const demoUrl = import.meta.env.DEV
+    ? `/api/gh-raw${path}`
+    : `https://raw.githubusercontent.com${path}`
+
   const result = await fetchGeoJSON(demoUrl)
   loading.value = false
 
