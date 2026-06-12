@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import L from 'leaflet'
 import LeafletMap from './components/LeafletMap.vue'
 import SearchBar from './components/SearchBar.vue'
@@ -39,6 +39,10 @@ const sidebarOpen = ref(false)
 const geojsonData = ref(null)
 const layerManager = new LayerManager([], onLayerChanged)
 const reactiveLayers = ref([])   // 响应式图层列表，驱动 UI 更新
+
+// -- computed：统计可见图层数 --
+const visibleCount = computed(() => reactiveLayers.value.filter((l) => l.visible).length)
+const totalCount = computed(() => reactiveLayers.value.length)
 
 // -- 测量模式 --
 const measureMode = ref('none')          // 'none' | 'distance' | 'area'
@@ -279,7 +283,12 @@ onMounted(() => {
       </section>
 
       <section class="panel">
-        <h2 class="panel-title">图层管理</h2>
+        <h2 class="panel-title">
+          图层管理
+          <span class="panel-badge" v-if="totalCount">
+            {{ visibleCount }}/{{ totalCount }}
+          </span>
+        </h2>
         <LayerPanel
           :manager="layerManager"
           :layers="reactiveLayers"
@@ -347,6 +356,10 @@ onMounted(() => {
     <!-- ====== 状态栏：浮动叠加 ====== -->
     <footer class="statusbar">
       <CoordDisplay :mapRef="mapRef" />
+      <span class="status-divider" />
+      <span class="status-layer" v-if="totalCount">
+        图层 {{ visibleCount }}/{{ totalCount }}
+      </span>
       <span class="status-copyright">
         &copy; 2026 GIS Map Viewer | Tile data &copy; OpenStreetMap contributors
       </span>
@@ -713,6 +726,20 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
   margin-bottom: 6px;
   padding-bottom: 3px;
   border-bottom: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.panel-badge {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--color-accent);
+  background: var(--color-accent-bg);
+  padding: 1px 6px;
+  border-radius: 3px;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 /* 图层切换按钮 */
@@ -851,6 +878,19 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
 
 .status-coord {
   font-family: 'Consolas', 'Courier New', monospace;
+}
+
+.status-divider {
+  width: 1px;
+  height: 14px;
+  background: var(--color-text-muted);
+  opacity: 0.3;
+}
+
+.status-layer {
+  font-size: 10px;
+  color: var(--color-accent);
+  font-weight: 500;
 }
 
 .status-copyright {
