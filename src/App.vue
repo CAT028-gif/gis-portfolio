@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import L from 'leaflet'
 import LeafletMap from './components/LeafletMap.vue'
 import SearchBar from './components/SearchBar.vue'
@@ -10,6 +10,7 @@ import LayerPanel from './components/LayerPanel.vue'
 import { LayerManager } from './models/Layer.js'
 import { Layer } from './models/Layer.js'
 import { distance, formatCoord } from './utils/geo.js'
+import demoData from './data/demo-geojson.js'
 
 // -- 城市数据源 --
 const cities = [
@@ -192,6 +193,12 @@ function toggleTheme() {
   theme.value = theme.value === 'light' ? 'dark' : 'light'
   document.documentElement.setAttribute('data-theme', theme.value)
 }
+
+// -- 初始化：预加载演示数据，图层管理立即可用 --
+onMounted(() => {
+  // 延迟加载，等地图 ready 后渲染
+  setTimeout(() => onGeoJSONLoaded(demoData), 500)
+})
 </script>
 
 <template>
