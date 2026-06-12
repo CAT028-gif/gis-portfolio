@@ -1,6 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import L from 'leaflet'
+import { ref, onMounted } from 'vue'
 import LeafletMap from '../components/LeafletMap.vue'
 import SearchBar from '../components/SearchBar.vue'
 import GeoPanel from '../components/GeoPanel.vue'
@@ -9,11 +8,10 @@ import FeatureTable from '../components/FeatureTable.vue'
 import LayerPanel from '../components/LayerPanel.vue'
 import CoordDisplay from '../components/CoordDisplay.vue'
 import { useMapStore } from '../stores/mapStore.js'
-import { distance, formatCoord } from '../utils/geo.js'
-import demoData from '../data/demo-geojson.js'
-
-// -- Pinia store：全局地图 + 图层状态 --
-const store = useMapStore()
+import { useLayers } from '../composables/useLayers.js'
+import { useMeasure } from '../composables/useMeasure.js'
+import { useTheme } from '../composables/useTheme.js'
+import { useMapControls } from '../composables/useMapControls.js'
 
 // -- 城市数据源 --
 const cities = [
@@ -35,64 +33,22 @@ const mapRef = ref(null)
 const clickInfo = ref('')
 const currentPos = ref([cities[0].lat, cities[0].lng])
 const activeCity = ref(cities[0].name)
-const theme = ref('light')
 const sidebarOpen = ref(false)
 
-// -- 测量模式 --
-const measureMode = ref('none')
-const measurePoints = ref([])
-const measureMarkers = ref([])
+// -- composables --
+const store = useMapStore()
+const { theme, toggleTheme } = useTheme()
+const { zoomIn, zoomOut, resetNorth, toggleFullscreen, locateMe } = useMapControls(mapRef)
+const {
+  measureMode, measurePoints, measureMarkers,
+  setMeasureMode, addMeasurePoint, removeMeasurePoint, clearMeasure,
+} = useMeasure(mapRef)
+const {
+  loadGeoJSON, loadDemoData, syncToMap,
+  onLayerChanged, onLayerVisibilityChange, onLayerZoomTo,
+} = useLayers(mapRef)
 
-function setMeasureMode(mode) {
-  if (measureMode.value === mode) {
-    measureMode.value = 'none'
-    clearMeasure()
-  } else {
-    measureMode.value = mode
-    clearMeasure()
-  }
-}
-
-function addMeasurePoint(lat, lng) {
-  measurePoints.value.push([lat, lng])
-  const m = mapRef.value?.addMarker(lat, lng, {
-    icon: L.divIcon({
-      className: 'measure-marker',
-      html: `<span>${measurePoints.value.length}</span>`,
-      iconSize: [22, 22],
-      iconAnchor: [11, 11],
-    }),
-  })
-  if (m) {
-    measureMarkers.value.push(m)
-    m.bindPopup(`<b>P${measurePoints.value.length}</b><br/>${formatCoord([lat, lng])}`)
-  }
-}
-
-function clearMeasure() {
-  measureMarkers.forEach((m) => m.remove?.())
-  measureMarkers.value = []
-  measurePoints.value = []
-}
-
-function removeMeasurePoint(idx) {
-  measureMarkers.value[idx]?.remove?.()
-  measureMarkers.value.splice(idx, 1)
-  measurePoints.value.splice(idx, 1)
-  measureMarkers.value.forEach((m, i) => {
-    m.setIcon(L.divIcon({
-      className: 'measure-marker',
-      html: `<span>${i + 1}</span>`,
-      iconSize: [22, 22],
-      iconAnchor: [11, 11],
-    }))
-  })
-}
-
-function toggleSidebar() {
-  sidebarOpen.value = !sidebarOpen.value
-}
-
+// -- 地图相关 --
 function switchCity(city) {
   currentPos.value = [city.lat, city.lng]
   activeCity.value = city.name
@@ -122,10 +78,6 @@ function onClick(e) {
   }
 }
 
-function locateMe() {
-  mapRef.value?.locateMe()
-}
-
 function onSearchResult({ lat, lng, name }) {
   mapRef.value?.setCenter(lat, lng, 15)
   mapRef.value?.addMarker(lat, lng).bindPopup(`<b>${name}</b>`).openPopup()
@@ -134,60 +86,17 @@ function onSearchResult({ lat, lng, name }) {
 }
 
 function onGeoJSONLoaded(data) {
-  const layer = store.addLayer(data)
-  mapRef.value?.loadGeoJSON(data)
+  loadGeoJSON(data)
 }
 
-function onLayerChanged() {
-  syncLayersToMap()
+function toggleSidebar() {
+  sidebarOpen.value = !sidebarOpen.value
 }
 
-function onLayerVisibilityChange(layer) {
-  syncLayersToMap()
-}
-
-function onLayerZoomTo({ lng, lat }) {
-  mapRef.value?.setCenter(lat, lng, 10)
-}
-
-function syncLayersToMap() {
-  mapRef.value?.clearGeoJSON()
-  store.visibleLayers.forEach((l) => {
-    mapRef.value?.loadGeoJSON(l.data)
-  })
-}
-
-function zoomIn() {
-  const map = mapRef.value?.getMap()
-  if (map) map.setZoom(map.getZoom() + 1)
-}
-
-function zoomOut() {
-  const map = mapRef.value?.getMap()
-  if (map) map.setZoom(map.getZoom() - 1)
-}
-
-function resetNorth() {
-  const map = mapRef.value?.getMap()
-  if (map) map.setView(map.getCenter(), map.getZoom(), { animate: true })
-}
-
-function toggleFullscreen() {
-  if (document.fullscreenElement) {
-    document.exitFullscreen()
-  } else {
-    document.documentElement.requestFullscreen()
-  }
-}
-
-function toggleTheme() {
-  theme.value = theme.value === 'light' ? 'dark' : 'light'
-  document.documentElement.setAttribute('data-theme', theme.value)
-}
-
+// -- 初始化：预加载演示数据 --
 onMounted(() => {
   setTimeout(() => {
-    onGeoJSONLoaded(demoData)
+    loadDemoData()
   }, 500)
 })
 </script>
