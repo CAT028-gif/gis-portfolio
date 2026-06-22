@@ -145,6 +145,11 @@ export const useMapStore = defineStore('map', () => {
   }
 
   return {
+    // persist 配置 (被 persistPlugin 读取)
+    persist: {
+      key: 'map',
+      omit: ['mapInstance', 'layers', '_manager', 'manager', 'visibleLayers', 'visibleCount', 'totalCount'],
+    },
     // State
     mapInstance,
     layers,

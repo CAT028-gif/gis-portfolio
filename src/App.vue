@@ -1,20 +1,47 @@
 <script setup>
 import { RouterView, useRouter, useRoute } from 'vue-router'
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useAuth } from './composables/useAuth.js'
 
 const router = useRouter()
 const route = useRoute()
+const auth = useAuth()
 
 const navItems = [
-  { path: '/', name: 'Map', label: '地图', icon: '&#x1F5FA;' },
+  { path: '/', name: 'Portfolio', label: '作品集', icon: '&#x1F5C4;' },
+  { path: '/leaflet', name: 'Leaflet', label: 'Leaflet', icon: '&#x1F5FA;' },
+  { path: '/maplibre', name: 'MapLibre', label: 'MapLibre', icon: '&#x1F30D;' },
   { path: '/data', name: 'Data', label: '数据', icon: '&#x1F4CA;' },
   { path: '/about', name: 'About', label: '关于', icon: '&#x2139;' },
 ]
 
 const activeRoute = computed(() => route.name)
 
+/** 无权限提示 */
+const deniedMsg = ref('')
+
+// 监听 ?denied=XXX 查询参数
+watch(
+  () => route.query.denied,
+  (name) => {
+    if (name) {
+      const item = navItems.find((n) => n.name === name)
+      deniedMsg.value = `权限不足：当前角色 "${auth.role.value}" 无法访问 "${item?.label || name}"，已重定向到首页`
+      // 3 秒后自动消失
+      setTimeout(() => { deniedMsg.value = '' }, 4000)
+    }
+  },
+  { immediate: true },
+)
+
 function navigate(path) {
-  router.push(path)
+  if (auth.canAccess(navItems.find((n) => n.path === path)?.name)) {
+    router.push(path)
+  }
+}
+
+function onRoleChange(e) {
+  auth.setRole(e.target.value)
 }
 </script>
 
@@ -27,14 +54,33 @@ function navigate(path) {
         <button
           v-for="item in navItems"
           :key="item.path"
-          :class="['app-nav-btn', { active: activeRoute === item.name }]"
+          :class="['app-nav-btn', {
+            active: activeRoute === item.name,
+            disabled: !auth.canAccess(item.name),
+          }]"
+          :disabled="!auth.canAccess(item.name)"
+          :title="auth.canAccess(item.name) ? item.label : `需要更高权限才能访问「${item.label}」`"
           @click="navigate(item.path)"
         >
           <span v-html="item.icon" />
           {{ item.label }}
+          <span v-if="!auth.canAccess(item.name)" class="lock-icon">&#x1F512;</span>
         </button>
       </div>
+      <div class="app-nav-right">
+        <label class="role-switcher">
+          角色：
+          <select :value="auth.role.value" @change="onRoleChange">
+            <option v-for="r in auth.allRoles" :key="r" :value="r">{{ r }}</option>
+          </select>
+        </label>
+      </div>
     </nav>
+
+    <!-- 权限不足提示条 -->
+    <Transition name="denied-fade">
+      <div v-if="deniedMsg" class="denied-banner">{{ deniedMsg }}</div>
+    </Transition>
 
     <!-- 路由出口 -->
     <main class="app-main">
@@ -209,6 +255,76 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
 
 .app-nav-btn span {
   font-size: 15px;
+}
+
+/* 禁用状态 */
+.app-nav-btn.disabled,
+.app-nav-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.app-nav-btn.disabled:hover,
+.app-nav-btn:disabled:hover {
+  background: transparent;
+  color: var(--color-text-muted);
+}
+
+.lock-icon {
+  font-size: 11px;
+  margin-left: 2px;
+}
+
+/* 角色切换器 */
+.app-nav-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+}
+
+.role-switcher {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.role-switcher select {
+  padding: 3px 8px;
+  border: 1px solid var(--color-border-light);
+  border-radius: 4px;
+  background: var(--color-input-bg);
+  color: var(--color-input-text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* 权限不足提示条 */
+.denied-banner {
+  background: #fff3cd;
+  color: #856404;
+  border-bottom: 1px solid #ffc107;
+  padding: 8px 16px;
+  font-size: 13px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+[data-theme="dark"] .denied-banner {
+  background: #332b00;
+  color: #ffc107;
+  border-bottom-color: #664d03;
+}
+
+/* 提示条过渡动画 */
+.denied-fade-enter-active,
+.denied-fade-leave-active {
+  transition: all 0.3s ease;
+}
+.denied-fade-enter-from,
+.denied-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-100%);
 }
 
 /* 路由内容区 */

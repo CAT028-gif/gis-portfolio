@@ -1,4 +1,4 @@
-import { ref, computed, watch } from 'vue'
+import { ref, computed } from 'vue'
 
 /**
  * useTools — 工具栏工具状态管理
@@ -22,14 +22,6 @@ export function useTools(mapRef) {
 
   /** 当前光标样式 */
   const cursor = computed(() => CURSOR_MAP[activeTool.value] || 'default')
-
-  // 监听 activeTool 变化 → 同步到地图 DOM
-  watch(activeTool, (tool) => {
-    const mapEl = mapRef.value?.getMap()?.getContainer()
-    if (mapEl) {
-      mapEl.style.cursor = CURSOR_MAP[tool] || 'default'
-    }
-  })
 
   /** 切换工具（同工具再点则回到平移） */
   function setTool(tool) {

@@ -1,0 +1,43 @@
+/**
+ * 区域专题数据 — 中国各省经济地理指标
+ * 适用于：分级设色图 / 比例符号图 / 分类设色
+ */
+export default {
+  type: 'FeatureCollection',
+  features: [
+    { type: 'Feature', properties: { name: '北京', gdp: 43760, gdp_per_capita: 200000, population: 2189, area_km2: 16410, region: '华北', capital: '北京' }, geometry: { type: 'Point', coordinates: [116.4074, 39.9042] } },
+    { type: 'Feature', properties: { name: '天津', gdp: 16737, gdp_per_capita: 119000, population: 1373, area_km2: 11966, region: '华北', capital: '天津' }, geometry: { type: 'Point', coordinates: [117.1908, 39.1252] } },
+    { type: 'Feature', properties: { name: '河北', gdp: 43944, gdp_per_capita: 59000, population: 7448, area_km2: 188800, region: '华北', capital: '石家庄' }, geometry: { type: 'Point', coordinates: [114.4995, 38.1006] } },
+    { type: 'Feature', properties: { name: '山西', gdp: 25642, gdp_per_capita: 74000, population: 3480, area_km2: 156700, region: '华北', capital: '太原' }, geometry: { type: 'Point', coordinates: [112.5492, 37.8570] } },
+    { type: 'Feature', properties: { name: '内蒙古', gdp: 24627, gdp_per_capita: 100000, population: 2400, area_km2: 1183000, region: '华北', capital: '呼和浩特' }, geometry: { type: 'Point', coordinates: [111.7490, 40.8424] } },
+    { type: 'Feature', properties: { name: '黑龙江', gdp: 15901, gdp_per_capita: 51000, population: 3125, area_km2: 473000, region: '东北', capital: '哈尔滨' }, geometry: { type: 'Point', coordinates: [126.6424, 45.7567] } },
+    { type: 'Feature', properties: { name: '吉林', gdp: 13531, gdp_per_capita: 56000, population: 2407, area_km2: 187400, region: '东北', capital: '长春' }, geometry: { type: 'Point', coordinates: [125.3245, 43.8868] } },
+    { type: 'Feature', properties: { name: '辽宁', gdp: 31286, gdp_per_capita: 73000, population: 4259, area_km2: 145900, region: '东北', capital: '沈阳' }, geometry: { type: 'Point', coordinates: [123.4291, 41.7968] } },
+    { type: 'Feature', properties: { name: '上海', gdp: 51231, gdp_per_capita: 206000, population: 2487, area_km2: 6340, region: '华东', capital: '上海' }, geometry: { type: 'Point', coordinates: [121.4737, 31.2304] } },
+    { type: 'Feature', properties: { name: '江苏', gdp: 137500, gdp_per_capita: 161000, population: 8505, area_km2: 102600, region: '华东', capital: '南京' }, geometry: { type: 'Point', coordinates: [118.7969, 32.0603] } },
+    { type: 'Feature', properties: { name: '浙江', gdp: 82000, gdp_per_capita: 124000, population: 6577, area_km2: 101800, region: '华东', capital: '杭州' }, geometry: { type: 'Point', coordinates: [120.1551, 30.2741] } },
+    { type: 'Feature', properties: { name: '安徽', gdp: 45045, gdp_per_capita: 74000, population: 6102, area_km2: 139600, region: '华东', capital: '合肥' }, geometry: { type: 'Point', coordinates: [117.2272, 31.8206] } },
+    { type: 'Feature', properties: { name: '福建', gdp: 54355, gdp_per_capita: 130000, population: 4187, area_km2: 123900, region: '华东', capital: '福州' }, geometry: { type: 'Point', coordinates: [119.2965, 26.0745] } },
+    { type: 'Feature', properties: { name: '江西', gdp: 32100, gdp_per_capita: 71000, population: 4517, area_km2: 166900, region: '华东', capital: '南昌' }, geometry: { type: 'Point', coordinates: [115.8579, 28.6820] } },
+    { type: 'Feature', properties: { name: '山东', gdp: 92100, gdp_per_capita: 91000, population: 10170, area_km2: 157900, region: '华东', capital: '济南' }, geometry: { type: 'Point', coordinates: [117.0009, 36.6758] } },
+    { type: 'Feature', properties: { name: '河南', gdp: 63400, gdp_per_capita: 64000, population: 9936, area_km2: 167000, region: '华中', capital: '郑州' }, geometry: { type: 'Point', coordinates: [113.6654, 34.7580] } },
+    { type: 'Feature', properties: { name: '湖北', gdp: 55800, gdp_per_capita: 96000, population: 5844, area_km2: 185900, region: '华中', capital: '武汉' }, geometry: { type: 'Point', coordinates: [114.3054, 30.5931] } },
+    { type: 'Feature', properties: { name: '湖南', gdp: 50012, gdp_per_capita: 76000, population: 6622, area_km2: 211800, region: '华中', capital: '长沙' }, geometry: { type: 'Point', coordinates: [112.9388, 28.2278] } },
+    { type: 'Feature', properties: { name: '广东', gdp: 135673, gdp_per_capita: 107000, population: 12684, area_km2: 179800, region: '华南', capital: '广州' }, geometry: { type: 'Point', coordinates: [113.2644, 23.1291] } },
+    { type: 'Feature', properties: { name: '广西', gdp: 26900, gdp_per_capita: 53000, population: 5037, area_km2: 236700, region: '华南', capital: '南宁' }, geometry: { type: 'Point', coordinates: [108.3200, 22.8240] } },
+    { type: 'Feature', properties: { name: '海南', gdp: 7550, gdp_per_capita: 74000, population: 1027, area_km2: 33920, region: '华南', capital: '海口' }, geometry: { type: 'Point', coordinates: [110.3312, 20.0440] } },
+    { type: 'Feature', properties: { name: '重庆', gdp: 30146, gdp_per_capita: 94000, population: 3205, area_km2: 82400, region: '西南', capital: '重庆' }, geometry: { type: 'Point', coordinates: [106.5516, 29.5630] } },
+    { type: 'Feature', properties: { name: '四川', gdp: 60132, gdp_per_capita: 72000, population: 8374, area_km2: 486000, region: '西南', capital: '成都' }, geometry: { type: 'Point', coordinates: [104.0668, 30.5728] } },
+    { type: 'Feature', properties: { name: '贵州', gdp: 20913, gdp_per_capita: 54000, population: 3856, area_km2: 176100, region: '西南', capital: '贵阳' }, geometry: { type: 'Point', coordinates: [106.7135, 26.5783] } },
+    { type: 'Feature', properties: { name: '云南', gdp: 30500, gdp_per_capita: 65000, population: 4690, area_km2: 394100, region: '西南', capital: '昆明' }, geometry: { type: 'Point', coordinates: [102.8334, 24.8770] } },
+    { type: 'Feature', properties: { name: '西藏', gdp: 2392, gdp_per_capita: 65000, population: 366, area_km2: 1202200, region: '西南', capital: '拉萨' }, geometry: { type: 'Point', coordinates: [91.1172, 29.6473] } },
+    { type: 'Feature', properties: { name: '陕西', gdp: 33786, gdp_per_capita: 86000, population: 3953, area_km2: 205600, region: '西北', capital: '西安' }, geometry: { type: 'Point', coordinates: [108.9402, 34.2611] } },
+    { type: 'Feature', properties: { name: '甘肃', gdp: 11864, gdp_per_capita: 48000, population: 2490, area_km2: 453700, region: '西北', capital: '兰州' }, geometry: { type: 'Point', coordinates: [103.8343, 36.0611] } },
+    { type: 'Feature', properties: { name: '青海', gdp: 3610, gdp_per_capita: 61000, population: 592, area_km2: 721200, region: '西北', capital: '西宁' }, geometry: { type: 'Point', coordinates: [101.7782, 36.6232] } },
+    { type: 'Feature', properties: { name: '宁夏', gdp: 5300, gdp_per_capita: 73000, population: 725, area_km2: 66400, region: '西北', capital: '银川' }, geometry: { type: 'Point', coordinates: [106.2782, 38.4664] } },
+    { type: 'Feature', properties: { name: '新疆', gdp: 19500, gdp_per_capita: 75000, population: 2598, area_km2: 1660000, region: '西北', capital: '乌鲁木齐' }, geometry: { type: 'Point', coordinates: [87.6168, 43.8256] } },
+    { type: 'Feature', properties: { name: '香港', gdp: 29900, gdp_per_capita: 380000, population: 748, area_km2: 1106, region: '港澳台', capital: '香港' }, geometry: { type: 'Point', coordinates: [114.1694, 22.3193] } },
+    { type: 'Feature', properties: { name: '澳门', gdp: 2500, gdp_per_capita: 350000, population: 68, area_km2: 33, region: '港澳台', capital: '澳门' }, geometry: { type: 'Point', coordinates: [113.5491, 22.1987] } },
+    { type: 'Feature', properties: { name: '台湾', gdp: 58000, gdp_per_capita: 240000, population: 2357, area_km2: 36193, region: '港澳台', capital: '台北' }, geometry: { type: 'Point', coordinates: [121.5654, 25.0330] } },
+  ],
+}

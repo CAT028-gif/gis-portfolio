@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import LeafletMap from '../components/LeafletMap.vue'
 import MapToolbar from '../components/MapToolbar.vue'
 import SearchBar from '../components/SearchBar.vue'
@@ -7,7 +7,9 @@ import GeoPanel from '../components/GeoPanel.vue'
 import GeoJSONLoader from '../components/GeoJSONLoader.vue'
 import FeatureTable from '../components/FeatureTable.vue'
 import LayerPanel from '../components/LayerPanel.vue'
+import StyleSwitcher from '../components/StyleSwitcher.vue'
 import CoordDisplay from '../components/CoordDisplay.vue'
+import { generateClusterData } from '../data/cluster-points.js'
 import { useMapStore } from '../stores/mapStore.js'
 import { useLayers } from '../composables/useLayers.js'
 import { useMeasure } from '../composables/useMeasure.js'
@@ -24,6 +26,8 @@ const cities = [
 
 // -- 瓦片源选项 --
 const tileOptions = [
+  { key: 'tdt_vec', label: '天地图矢量' },
+  { key: 'tdt_img', label: '天地图影像' },
   { key: 'gaode', label: '高德' },
   { key: 'osm', label: '标准' },
   { key: 'dark', label: '暗色' },
@@ -33,9 +37,64 @@ const tileOptions = [
 
 const mapRef = ref(null)
 const clickInfo = ref('')
+
+// POI 类型映射（用于图例显示）
+const poiTypeMap = {
+  school:    { color: '#3498db', label: '学校' },
+  hospital:  { color: '#e74c3c', label: '医院' },
+  restaurant:{ color: '#f39c12', label: '餐饮' },
+  shopping:  { color: '#9b59b6', label: '购物' },
+  scenic:    { color: '#2ecc71', label: '景点' },
+  parking:   { color: '#95a5a6', label: '停车场' },
+  bank:      { color: '#1abc9c', label: '银行' },
+  subway:    { color: '#e67e22', label: '地铁' },
+}
+
+// -- 地图书签（localStorage 持久化） --
+const bookmarks = ref(loadBookmarks())
+
+function loadBookmarks() {
+  try { return JSON.parse(localStorage.getItem('map-bookmarks') || '[]') }
+  catch { return [] }
+}
+function saveBookmarksToLS() {
+  localStorage.setItem('map-bookmarks', JSON.stringify(bookmarks.value))
+}
+
+function saveBookmark(name) {
+  const vs = mapRef.value?.getViewState()
+  if (!vs) { alert('地图还未初始化'); return }
+  if (!name?.trim()) { alert('请输入书签名称'); return }
+  if (bookmarks.value.some(b => b.name === name.trim())) { alert('书签名称已存在'); return }
+  bookmarks.value.push({ name: name.trim(), ...vs })
+  saveBookmarksToLS()
+}
+
+function deleteBookmark(idx) {
+  bookmarks.value.splice(idx, 1)
+  saveBookmarksToLS()
+}
+
+function jumpToBookmark(b) {
+  mapRef.value?.setCenter(b.lat, b.lng, b.zoom)
+}
+
+function onBookmarkInput(e) {
+  if (e.key === 'Enter') {
+    const v = e.target.value.trim()
+    if (v) { saveBookmark(v); e.target.value = '' }
+  }
+}
+
+const demoMarkers = ref([])   // 保存 onReady 中创建的演示标记引用
+const poiMarkers = ref([])    // 保存 POI 标注引用
+const poiVisible = ref(true)  // POI 标注显隐
 const currentPos = ref([cities[0].lat, cities[0].lng])
 const activeCity = ref(cities[0].name)
 const sidebarOpen = ref(false)
+const mouseLat = ref(null)
+const mouseLng = ref(null)
+const mapZoom = ref(null)
 
 // -- composables --
 const store = useMapStore()
@@ -80,15 +139,55 @@ function switchTile(key) {
   mapRef.value?.setTileSource(key)
 }
 
+// ========= 样式预设 =========
+const STYLE_PRESET_STORAGE = 'gis_style_preset'
+const savedStylePreset = localStorage.getItem(STYLE_PRESET_STORAGE) || 'default'
+const stylePreset = ref(savedStylePreset)
+const stylePresets = ref({})
+
+function switchStylePreset(name) {
+  stylePreset.value = name
+  localStorage.setItem(STYLE_PRESET_STORAGE, name)
+  mapRef.value?.setStylePreset(name)
+  // 同步 store 中的 tileSource
+  const preset = stylePresets.value[name]
+  if (preset) store.setTileSource(preset.tileKey)
+}
+
+// ========= 点聚合 =========
+const clusterActive = ref(false)
+const clusterCount = ref(0)
+
+function loadClusterData() {
+  const points = generateClusterData()
+  mapRef.value?.addClusterLayer(points)
+  clusterActive.value = true
+  clusterCount.value = points.length
+  // 飞到全国视野
+  mapRef.value?.fitBounds([[18, 73], [54, 135]], { padding: [20, 20] })
+}
+
+function clearCluster() {
+  mapRef.value?.clearClusterLayer()
+  clusterActive.value = false
+  clusterCount.value = 0
+}
+
 function onReady(map) {
   store.setMapInstance(map)
-  mapRef.value?.addMarker(39.9042, 116.4074).bindPopup('<b>北京</b><br/>首都').openPopup()
-  mapRef.value?.addMarker(39.915, 116.404).bindPopup('故宫')
-  mapRef.value?.addCircle(39.92, 116.39, 800, {
-    color: '#e74c3c',
-    fillColor: '#e74c3c',
-    fillOpacity: 0.3,
-  }).bindPopup('示例圆形区域')
+  mapZoom.value = map.getZoom()
+  // 获取样式预设列表
+  stylePresets.value = mapRef.value?.getStylePresets() || {}
+  // 保存引用以便清理
+  demoMarkers.value.push(
+    mapRef.value?.addMarker(39.9042, 116.4074).bindPopup('<b>北京</b><br/>首都').openPopup(),
+    mapRef.value?.addMarker(39.915, 116.404).bindPopup('故宫'),
+    mapRef.value?.addCircle(39.92, 116.39, 800, {
+      color: '#e74c3c',
+      fillColor: '#e74c3c',
+      fillOpacity: 0.3,
+    }).bindPopup('示例圆形区域'),
+  )
 }
 
 function onClick(e) {
@@ -96,6 +195,20 @@ function onClick(e) {
   if (measureMode.value !== 'none') {
     addMeasurePoint(e.latlng.lat, e.latlng.lng)
   }
+}
+
+function onMouseMove(e) {
+  mouseLat.value = e.latlng.lat
+  mouseLng.value = e.latlng.lng
+}
+
+function onZoomEnd(z) {
+  mapZoom.value = z
+}
+
+/** 底图切换（用户点击 L.control.layers 时同步到 Pinia） */
+function onTileChange(key) {
+  store.setTileSource(key)
 }
 
 function onSearchResult({ lat, lng, name }) {
@@ -109,6 +222,152 @@ function onGeoJSONLoaded(data) {
   loadGeoJSON(data)
 }
 
+// -- 分级设色控制 --
+const choroField = ref('')
+const choroActive = ref(false)
+const choroAppliedField = ref('')
+const choroFieldLabel = computed(() => {
+  const m = { density: '人口密度', population: '人口 (万)', area_km2: '面积 (km²)' }
+  return m[choroAppliedField.value] || ''
+})
+
+function onApplyChoro() {
+  if (!choroField.value) return
+  const ok = mapRef.value?.applyChoropleth(choroField.value)
+  if (ok) {
+    choroActive.value = true
+    choroAppliedField.value = choroField.value
+  }
+}
+
+function onClearChoro() {
+  mapRef.value?.clearChoropleth()
+  choroActive.value = false
+  choroAppliedField.value = ''
+}
+
+// 切换演示数据时自动清除分级设色
+const _origOnChoroLoaded = onGeoJSONLoaded
+onGeoJSONLoaded = function(data) {
+  choroActive.value = false
+  choroAppliedField.value = ''
+  symActive.value = false
+  symAppliedField.value = ''
+  _origOnChoroLoaded(data)
+}
+
+// -- 比例符号控制 --
+const symField = ref('')
+const symActive = ref(false)
+const symAppliedField = ref('')
+const symFieldLabel = computed(() => {
+  const m = { density: '人口密度', population: '人口 (万)', area_km2: '面积 (km²)' }
+  return m[symAppliedField.value] || ''
+})
+
+function onApplySym() {
+  if (!symField.value) return
+  const ok = mapRef.value?.applyProportionalSymbols(symField.value)
+  if (ok) {
+    symActive.value = true
+    symAppliedField.value = symField.value
+  }
+}
+
+function onClearSym() {
+  mapRef.value?.clearProportionalSymbols()
+  symActive.value = false
+  symAppliedField.value = ''
+}
+
+// -- 要素过滤控制 --
+const filterField = ref('')
+const filterOp = ref('>=')
+const filterValue = ref(0)
+const filterActive = ref(false)
+const filterTotal = ref(0)
+const filterVisible = ref(0)
+const filterFiltered = ref(0)
+const rawGeoJSONData = ref(null)
+
+const canFilter = computed(() => filterField.value && filterValue.value !== '' && filterValue.value !== null)
+
+// 监听 GeoJSON 数据加载，统计总数
+const _origFilterLoaded = onGeoJSONLoaded
+onGeoJSONLoaded = function(data) {
+  filterActive.value = false
+  filterField.value = ''
+  filterVisible.value = 0
+  filterFiltered.value = 0
+  const raw = mapRef.value?.getRawData()
+  rawGeoJSONData.value = raw
+  filterTotal.value = raw?.features?.length || 0
+  _origFilterLoaded(data)
+}
+
+function onApplyFilter() {
+  if (!canFilter.value) return
+  const prop = filterField.value
+  const op = filterOp.value
+  const val = Number(filterValue.value)
+  const fns = {
+    '>=': (a, b) => a >= b,
+    '<=': (a, b) => a <= b,
+    '>':  (a, b) => a > b,
+    '<':  (a, b) => a < b,
+    '==': (a, b) => a === b,
+  }
+  const fn = fns[op]
+  if (!fn) return
+  const filterFn = (feature) => {
+    const v = feature.properties?.[prop]
+    return v != null && typeof v === 'number' && fn(v, val)
+  }
+  const result = mapRef.value?.setGeoJSONFilter(filterFn)
+  if (result) {
+    filterActive.value = true
+    filterTotal.value = result.total
+    filterVisible.value = result.visible
+    filterFiltered.value = result.filtered
+  }
+}
+
+function onClearFilter() {
+  mapRef.value?.clearGeoJSONFilter()
+  filterActive.value = false
+  const raw = mapRef.value?.getRawData()
+  filterTotal.value = raw?.features?.length || 0
+  filterVisible.value = 0
+  filterFiltered.value = 0
+}
+
+// -- POI 标注控制 --
+function loadDemoPOI() {
+  const data = mapRef.value?.getDemoPOIData()
+  if (!data) return
+  // 先清除旧的 POI
+  clearPOI()
+  poiMarkers.value = mapRef.value?.addPOICollection(data) || []
+}
+
+function clearPOI() {
+  poiMarkers.value.forEach((m) => m?.remove?.())
+  poiMarkers.value = []
+  mapRef.value?.clearPOIs()
+}
+
+function togglePOI() {
+  poiVisible.value = !poiVisible.value
+  // 用图层管理方式控制所有 POI 的显示/隐藏
+  poiMarkers.value.forEach((m) => {
+    if (poiVisible.value) {
+      m.addTo(mapRef.value?.getMap())
+    } else {
+      m.remove()
+    }
+  })
+}
+
 function toggleSidebar() {
   sidebarOpen.value = !sidebarOpen.value
 }
@@ -117,7 +376,15 @@ function toggleSidebar() {
 onMounted(() => {
   setTimeout(() => {
     loadDemoData()
+    loadDemoPOI()
   }, 500)
+})
+
+// -- 清理：移除演示标记 --
+onUnmounted(() => {
+  demoMarkers.value.forEach((m) => m?.remove?.())
+  demoMarkers.value = []
+  clearPOI()
 })
 </script>
 
@@ -133,6 +400,9 @@ onMounted(() => {
         :cursor="cursor"
         @ready="onReady"
         @click="onClick"
+        @mousemove="onMouseMove"
+        @zoomend="onZoomEnd"
+        @tilechange="onTileChange"
       />
     </main>
 
@@ -190,6 +460,92 @@ onMounted(() => {
         <GeoJSONLoader @loaded="onGeoJSONLoaded" />
       </section>
       <section class="panel" v-if="store.geojsonData">
+        <h2 class="panel-title">分级设色</h2>
+        <div class="choro-controls">
+          <select v-model="choroField" class="choro-select">
+            <option value="">— 选择字段 —</option>
+            <option value="density">人口密度</option>
+            <option value="population">人口 (万)</option>
+            <option value="area_km2">面积 (km²)</option>
+          </select>
+          <div class="choro-actions">
+            <button class="choro-btn apply" :disabled="!choroField" @click="onApplyChoro">
+              {{ choroActive && choroField === choroAppliedField ? '✓ 已应用' : '设为分级' }}
+            </button>
+            <button class="choro-btn clear" :disabled="!choroActive" @click="onClearChoro">
+              清除
+            </button>
+          </div>
+          <div v-if="choroActive" class="choro-status">
+            <span class="choro-dot"></span>
+            当前: {{ choroFieldLabel }}
+          </div>
+        </div>
+      </section>
+      <section class="panel" v-if="store.geojsonData">
+        <h2 class="panel-title">比例符号</h2>
+        <div class="sym-controls">
+          <select v-model="symField" class="sym-select">
+            <option value="">— 选择字段 —</option>
+            <option value="density">人口密度</option>
+            <option value="population">人口 (万)</option>
+            <option value="area_km2">面积 (km²)</option>
+          </select>
+          <div class="sym-actions">
+            <button class="sym-btn apply" :disabled="!symField" @click="onApplySym">
+              {{ symActive && symField === symAppliedField ? '✓ 已应用' : '生成符号' }}
+            </button>
+            <button class="sym-btn clear" :disabled="!symActive" @click="onClearSym">
+              清除
+            </button>
+          </div>
+          <div v-if="symActive" class="sym-status">
+            <span class="sym-dot"></span>
+            当前: {{ symFieldLabel }}
+          </div>
+        </div>
+      </section>
+      <section class="panel" v-if="store.geojsonData && rawGeoJSONData">
+        <h2 class="panel-title">要素过滤</h2>
+        <div class="filter-controls">
+          <div class="filter-row">
+            <select v-model="filterField" class="filter-select filter-half">
+              <option value="">选择字段</option>
+              <option value="population">人口 (万)</option>
+              <option value="area_km2">面积 (km²)</option>
+              <option value="score">评分</option>
+              <option value="density">人口密度</option>
+            </select>
+            <select v-model="filterOp" class="filter-select filter-op">
+              <option value=">=">≥</option>
+              <option value="<=">≤</option>
+              <option value=">">&gt;</option>
+              <option value="<">&lt;</option>
+              <option value="==">=</option>
+            </select>
+          </div>
+          <div class="filter-row">
+            <input v-model="filterValue" type="number" class="filter-input" placeholder="阈值" />
+            <span class="filter-total">共 <b>{{ filterTotal }}</b> 项</span>
+          </div>
+          <div class="filter-actions">
+            <button class="filter-btn apply" :disabled="!canFilter" @click="onApplyFilter">
+              过滤
+            </button>
+            <button class="filter-btn clear" :disabled="!filterActive" @click="onClearFilter">
+              重置
+            </button>
+          </div>
+          <div v-if="filterActive" class="filter-status">
+            <span class="filter-dot"></span>
+            显示 {{ filterVisible }}/{{ filterTotal }} 项 (过滤 {{ filterFiltered }})
+          </div>
+          <div v-if="filterActive && filterVisible === 0" class="filter-warn">
+            ⚠ 无要素满足条件
+          </div>
+        </div>
+      </section>
+      <section class="panel" v-if="store.geojsonData">
         <h2 class="panel-title">要素集合处理</h2>
         <FeatureTable :data="store.geojsonData" />
       </section>
@@ -215,10 +571,58 @@ onMounted(() => {
         <GeoPanel v-if="measureMode !== 'none'" :mode="measureMode" :points="measurePoints" @clear="clearMeasure" @remove-point="removeMeasurePoint" />
         <div v-else class="geo-empty-hint">点击上方按钮开始测量</div>
       </section>
+      <div class="panel">
+        <StyleSwitcher
+          :presets="stylePresets"
+          :active="stylePreset"
+          @select="switchStylePreset"
+        />
+      </div>
+      <div class="panel">
+        <h2 class="panel-title">点聚合</h2>
+        <div class="cluster-controls">
+          <button class="cluster-btn cluster-btn-load" :disabled="clusterActive" @click="loadClusterData">
+            {{ clusterActive ? '✓ 已加载' : '加载聚合数据' }}
+          </button>
+          <button class="cluster-btn cluster-btn-clear" :disabled="!clusterActive" @click="clearCluster">
+            清除
+          </button>
+        </div>
+        <div v-if="clusterActive" class="cluster-status">
+          <span class="cluster-dot active"></span>
+          共 {{ clusterCount }} 个点，滚动缩放查看聚合效果
+        </div>
+        <div v-else class="cluster-hint">
+          点击加载 800+ 个随机点，测试聚合效果
+        </div>
+      </div>
       <section class="panel">
-        <h2 class="panel-title">图层切换</h2>
-        <div class="tile-list">
-          <button v-for="t in tileOptions" :key="t.key" :class="['tile-btn', { active: store.activeTile === t.key }]" @click="switchTile(t.key)">{{ t.label }}</button>
+        <h2 class="panel-title">POI 标注</h2>
+        <div class="poi-controls">
+          <button class="poi-btn poi-btn-load" @click="loadDemoPOI">加载示例 POI</button>
+          <button class="poi-btn poi-btn-clear" @click="clearPOI">清除</button>
+          <label class="poi-toggle">
+            <input type="checkbox" :checked="poiVisible" @change="togglePOI" />
+            <span>显示 POI</span>
+          </label>
+        </div>
+        <div class="poi-count" v-if="poiMarkers.length">
+          共 {{ poiMarkers.length }} 个标注
+        </div>
+      </section>
+      <section class="panel">
+        <h2 class="panel-title">地图书签</h2>
+        <div class="bookmark-input">
+          <input type="text" placeholder="输入书签名称，回车保存" @keydown="onBookmarkInput" />
+        </div>
+        <div v-if="!bookmarks.length" class="bookmark-empty">暂无书签</div>
+        <div v-else class="bookmark-list">
+          <div v-for="(b, i) in bookmarks" :key="b.name" class="bookmark-item" @click="jumpToBookmark(b)">
+            <span class="bookmark-icon">&#x1F516;</span>
+            <span class="bookmark-name">{{ b.name }}</span>
+            <span class="bookmark-zoom">z{{ b.zoom }}</span>
+            <button class="bookmark-del" @click.stop="deleteBookmark(i)" title="删除书签">&times;</button>
+          </div>
         </div>
       </section>
       <section class="panel">
@@ -227,11 +631,17 @@ onMounted(() => {
           <div class="legend-item"><span class="legend-symbol" style="background:#e74c3c"></span><span>示例区域</span></div>
           <div class="legend-item"><span class="legend-symbol" style="background:#2980b9"></span><span>标记点</span></div>
         </div>
+        <div class="legend legend-poi">
+          <div class="legend-item" v-for="(cfg, key) in poiTypeMap" :key="key">
+            <span class="legend-symbol legend-poi-dot" :style="{ background: cfg.color }"></span>
+            <span>{{ cfg.label }}</span>
+          </div>
+        </div>
       </section>
     </aside>
 
     <footer class="statusbar">
-      <CoordDisplay :map="store.mapInstance" />
+      <CoordDisplay :lat="mouseLat" :lng="mouseLng" :zoom="mapZoom" />
       <span class="status-divider" />
       <span class="status-layer" v-if="store.totalCount">图层 {{ store.visibleCount }}/{{ store.totalCount }}</span>
       <span class="status-copyright">&copy; 2026 GIS Map Viewer | Tile data &copy; OpenStreetMap contributors</span>
@@ -257,85 +667,7 @@ onMounted(() => {
 </template>
 
 <style>
-* { margin: 0; padding: 0; box-sizing: border-box; }
-html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
-
-:root {
-  --color-bg:             #ffffff;
-  --color-surface:        rgba(255, 255, 255, 0.93);
-  --color-surface-hover:  rgba(255, 255, 255, 0.98);
-  --color-overlay:        rgba(255, 255, 255, 0.92);
-  --color-text:           #212529;
-  --color-text-secondary: #495057;
-  --color-text-muted:     #6c757d;
-  --color-border:         #dee2e6;
-  --color-border-light:   #ced4da;
-  --color-accent:         #e94560;
-  --color-accent-bg:      #0f3460;
-  --color-topbar-bg:      rgba(255, 255, 255, 0.93);
-  --color-topbar-text:    #212529;
-  --color-topbar-btn:     #6c757d;
-  --color-statusbar-bg:   rgba(255, 255, 255, 0.85);
-  --color-statusbar-text: #6c757d;
-  --color-sidebar-title:  #495057;
-  --color-sidebar-bg:     rgba(255, 255, 255, 0.93);
-  --color-tile-btn-bg:    #fff;
-  --color-tile-btn-text:  #495057;
-  --color-tile-btn-border:#ced4da;
-  --color-tile-btn-hover: #e9ecef;
-  --color-zoom-bg:        rgba(255, 255, 255, 0.92);
-  --color-zoom-text:      #495057;
-  --color-zoom-hover:     rgba(15, 52, 96, 0.08);
-  --color-toolbar-btn:    #6c757d;
-  --color-divider:        rgba(0,0,0,0.12);
-  --color-legend-text:    #495057;
-  --color-input-bg:       #fff;
-  --color-input-border:   #ced4da;
-  --color-input-text:     #212529;
-  --shadow-sm:            0 2px 8px rgba(0,0,0,0.08);
-  --shadow-md:            0 2px 14px rgba(0,0,0,0.12);
-  --shadow-lg:            0 4px 20px rgba(0,0,0,0.18);
-  --shadow-xl:            0 4px 28px rgba(0,0,0,0.25);
-}
-
-[data-theme="dark"] {
-  --color-bg:             #1a1a2e;
-  --color-surface:        rgba(22, 33, 62, 0.93);
-  --color-surface-hover:  rgba(22, 33, 62, 0.98);
-  --color-overlay:        rgba(22, 33, 62, 0.92);
-  --color-text:           #e0e0e0;
-  --color-text-secondary: #aaa;
-  --color-text-muted:     #888;
-  --color-border:         #2a2a4a;
-  --color-border-light:   #3a3a5a;
-  --color-accent:         #e94560;
-  --color-accent-bg:      #0f3460;
-  --color-topbar-bg:      rgba(26, 26, 46, 0.92);
-  --color-topbar-text:    #e0e0e0;
-  --color-topbar-btn:     #999;
-  --color-statusbar-bg:   rgba(26, 26, 46, 0.85);
-  --color-statusbar-text: #aaa;
-  --color-sidebar-title:  #aaa;
-  --color-sidebar-bg:     rgba(22, 33, 62, 0.93);
-  --color-tile-btn-bg:    #16213e;
-  --color-tile-btn-text:  #aaa;
-  --color-tile-btn-border:#3a3a5a;
-  --color-tile-btn-hover: #1a1a3e;
-  --color-zoom-bg:        rgba(22, 33, 62, 0.92);
-  --color-zoom-text:      #aaa;
-  --color-zoom-hover:     rgba(233, 69, 96, 0.12);
-  --color-toolbar-btn:    #999;
-  --color-divider:        rgba(255,255,255,0.12);
-  --color-legend-text:    #aaa;
-  --color-input-bg:       #16213e;
-  --color-input-border:   #3a3a5a;
-  --color-input-text:     #e0e0e0;
-  --shadow-sm:            0 2px 8px rgba(0,0,0,0.25);
-  --shadow-md:            0 2px 14px rgba(0,0,0,0.35);
-  --shadow-lg:            0 4px 20px rgba(0,0,0,0.45);
-  --shadow-xl:            0 4px 28px rgba(0,0,0,0.55);
-}
-
+/* 测量标记样式 */
 .measure-marker {
   background: transparent !important;
   border: none !important;
@@ -352,6 +684,173 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
   font-size: 11px;
   font-weight: 700;
   box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+}
+
+/* 测量距离标签 */
+.measure-label { background: transparent !important; border: none !important; }
+.measure-label-text {
+  display: inline-block;
+  padding: 1px 5px;
+  background: rgba(231,76,60,0.85);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  border-radius: 3px;
+  white-space: nowrap;
+  font-family: Consolas, monospace;
+  transform: translate(-50%, -100%);
+}
+
+/* POI 标注图标容器 */
+.poi-marker {
+  background: transparent !important;
+  border: none !important;
+}
+
+/* POI Popup 样式 */
+.poi-popup-wrapper .leaflet-popup-content-wrapper {
+  border-radius: 8px;
+  padding: 2px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+}
+.poi-popup-wrapper .leaflet-popup-content {
+  margin: 10px 12px;
+}
+.poi-popup {
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+}
+.poi-popup-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* POI Tooltip 样式 */
+.poi-tooltip {
+  background: rgba(0,0,0,0.75) !important;
+  color: #fff !important;
+  border: none !important;
+  border-radius: 4px !important;
+  padding: 4px 10px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3) !important;
+  white-space: nowrap;
+}
+.poi-tooltip::before {
+  border-top-color: rgba(0,0,0,0.75) !important;
+}
+
+/* ----- 分级设色图例 (Choropleth Legend) ----- */
+.choro-legend {
+  background: rgba(255,255,255,0.95);
+  padding: 10px 12px;
+  border-radius: 6px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  min-width: 140px;
+}
+.choro-legend-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #2c3e50;
+  margin-bottom: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #eee;
+}
+.choro-legend-scale {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.choro-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.choro-legend-color {
+  display: inline-block;
+  width: 18px;
+  height: 14px;
+  border-radius: 2px;
+  border: 1px solid rgba(0,0,0,0.1);
+  flex-shrink: 0;
+}
+.choro-legend-label {
+  font-size: 11px;
+  color: #555;
+  white-space: nowrap;
+}
+.choro-legend-note {
+  font-size: 10px;
+  color: #aaa;
+  margin-top: 5px;
+  padding-top: 4px;
+  border-top: 1px solid #f0f0f0;
+  text-align: center;
+}
+
+/* ----- 比例符号图例 (Symbol Legend) ----- */
+.sym-legend {
+  background: rgba(255,255,255,0.95);
+  padding: 10px 12px;
+  border-radius: 6px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  min-width: 120px;
+}
+.sym-legend-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #2c3e50;
+  margin-bottom: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #eee;
+}
+.sym-legend-scale {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sym-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sym-legend-dot-wrap {
+  width: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.sym-legend-dot {
+  display: block;
+  border-radius: 50%;
+  background: rgba(231,76,60,0.55);
+  border: 2px solid #e74c3c;
+}
+.sym-legend-label {
+  font-size: 11px;
+  color: #555;
+  white-space: nowrap;
+}
+
+/* 比例符号 Tooltip */
+.sym-tooltip {
+  background: rgba(231,76,60,0.9) !important;
+  color: #fff !important;
+  border: none !important;
+  border-radius: 4px !important;
+  padding: 5px 10px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3) !important;
+  white-space: nowrap;
+  line-height: 1.5;
+}
+.sym-tooltip::before {
+  border-top-color: rgba(231,76,60,0.9) !important;
 }
 </style>
 
@@ -494,6 +993,66 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
   height: 2px;
   background: var(--color-accent);
   border-radius: 1px;
+}
+
+/* ----- POI 标注控件 ----- */
+.poi-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.poi-btn {
+  padding: 4px 12px;
+  border: 1px solid var(--color-divider);
+  border-radius: 6px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.poi-btn:hover {
+  background: var(--color-divider);
+}
+.poi-btn-load {
+  border-color: #2ecc71;
+  color: #2ecc71;
+}
+.poi-btn-load:hover {
+  background: #2ecc71;
+  color: #fff;
+}
+.poi-btn-clear {
+  border-color: #e74c3c;
+  color: #e74c3c;
+}
+.poi-btn-clear:hover {
+  background: #e74c3c;
+  color: #fff;
+}
+.poi-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  cursor: pointer;
+  color: var(--color-text);
+}
+.poi-count {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.legend-poi {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-divider);
+}
+.legend-poi-dot {
+  border-radius: 50% !important;
+  width: 10px !important;
+  height: 10px !important;
 }
 
 .btn-icon-dot {
@@ -966,4 +1525,408 @@ html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
     height: 13px;
   }
 }
+
+/* ----- 地图书签 ----- */
+.bookmark-input input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 5px 8px;
+  border: 1px solid var(--color-divider);
+  border-radius: 4px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: 12px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.bookmark-input input:focus {
+  border-color: var(--color-accent);
+}
+.bookmark-empty {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  font-style: italic;
+  padding: 4px 0;
+}
+.bookmark-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 2px;
+}
+.bookmark-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.2s;
+  font-size: 12px;
+  color: var(--color-text);
+}
+.bookmark-item:hover {
+  background: var(--color-divider);
+}
+.bookmark-icon {
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.bookmark-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bookmark-zoom {
+  font-size: 10px;
+  color: var(--color-text-muted);
+  font-family: Consolas, monospace;
+  flex-shrink: 0;
+}
+.bookmark-del {
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  line-height: 1;
+  flex-shrink: 0;
+  transition: all 0.2s;
+}
+.bookmark-del:hover {
+  background: #e74c3c;
+  color: #fff;
+}
+
+/* ----- 分级设色控制面板 ----- */
+.choro-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.choro-select {
+  width: 100%;
+  padding: 4px 6px;
+  border: 1px solid var(--color-border-light);
+  border-radius: 4px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: 12px;
+  outline: none;
+  cursor: pointer;
+}
+.choro-select:focus {
+  border-color: #3498db;
+}
+.choro-actions {
+  display: flex;
+  gap: 4px;
+}
+.choro-btn {
+  flex: 1;
+  padding: 4px 0;
+  border: 1px solid var(--color-border-light);
+  border-radius: 4px;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+.choro-btn.apply {
+  border-color: #27ae60;
+  color: #27ae60;
+}
+.choro-btn.apply:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.choro-btn.apply:not(:disabled):hover {
+  background: #27ae60;
+  color: #fff;
+}
+.choro-btn.clear {
+  border-color: #e74c3c;
+  color: #e74c3c;
+}
+.choro-btn.clear:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.choro-btn.clear:not(:disabled):hover {
+  background: #e74c3c;
+  color: #fff;
+}
+.choro-status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--color-text-muted);
+  padding: 2px 0;
+}
+.choro-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #27ae60;
+  flex-shrink: 0;
+}
+
+/* ----- 比例符号控制面板 ----- */
+.sym-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sym-select {
+  width: 100%;
+  padding: 4px 6px;
+  border: 1px solid var(--color-border-light);
+  border-radius: 4px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: 12px;
+  outline: none;
+  cursor: pointer;
+}
+.sym-select:focus {
+  border-color: #e74c3c;
+}
+.sym-actions {
+  display: flex;
+  gap: 4px;
+}
+.sym-btn {
+  flex: 1;
+  padding: 4px 0;
+  border: 1px solid var(--color-border-light);
+  border-radius: 4px;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+.sym-btn.apply {
+  border-color: #e74c3c;
+  color: #e74c3c;
+}
+.sym-btn.apply:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.sym-btn.apply:not(:disabled):hover {
+  background: #e74c3c;
+  color: #fff;
+}
+.sym-btn.clear {
+  border-color: #7f8c8d;
+  color: #7f8c8d;
+}
+.sym-btn.clear:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.sym-btn.clear:not(:disabled):hover {
+  background: #7f8c8d;
+  color: #fff;
+}
+.sym-status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--color-text-muted);
+  padding: 2px 0;
+}
+.sym-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e74c3c;
+  flex-shrink: 0;
+}
+
+/* ----- 要素过滤控制面板 ----- */
+.filter-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.filter-row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.filter-select {
+  padding: 4px 6px;
+  border: 1px solid var(--color-border-light);
+  border-radius: 4px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: 12px;
+  outline: none;
+  cursor: pointer;
+}
+.filter-select:focus {
+  border-color: #8e44ad;
+}
+.filter-half { flex: 1; }
+.filter-op { width: 56px; text-align: center; }
+.filter-input {
+  flex: 1;
+  padding: 4px 6px;
+  border: 1px solid var(--color-border-light);
+  border-radius: 4px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: 12px;
+  outline: none;
+}
+.filter-input:focus {
+  border-color: #8e44ad;
+}
+.filter-total {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+.filter-actions {
+  display: flex;
+  gap: 4px;
+}
+.filter-btn {
+  flex: 1;
+  padding: 4px 0;
+  border: 1px solid var(--color-border-light);
+  border-radius: 4px;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+.filter-btn.apply {
+  border-color: #8e44ad;
+  color: #8e44ad;
+}
+.filter-btn.apply:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.filter-btn.apply:not(:disabled):hover {
+  background: #8e44ad;
+  color: #fff;
+}
+.filter-btn.clear {
+  border-color: #7f8c8d;
+  color: #7f8c8d;
+}
+.filter-btn.clear:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.filter-btn.clear:not(:disabled):hover {
+  background: #7f8c8d;
+  color: #fff;
+}
+.filter-status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--color-text-muted);
+  padding: 2px 0;
+}
+.filter-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #8e44ad;
+  flex-shrink: 0;
+}
+.filter-warn {
+  font-size: 11px;
+  color: #e74c3c;
+  padding: 2px 0;
+}
+
+/* ----- 行政区 GeoJSON popup ----- */
+.district-popup-wrapper .leaflet-popup-content-wrapper {
+  border-radius: 8px;
+  padding: 2px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+}
+.district-popup-wrapper .leaflet-popup-content {
+  margin: 0;
+}
+.district-popup {
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  padding: 12px 14px;
+}
+.district-popup-title {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0 0 2px;
+  color: #2c3e50;
+}
+.district-popup-sub {
+  font-size: 12px;
+  color: #95a5a6;
+  margin-bottom: 8px;
+}
+.district-popup-body {
+  border-top: 1px solid #eee;
+  padding-top: 6px;
+}
+.district-popup-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 3px 0;
+  border-bottom: 1px solid #f5f5f5;
+  font-size: 13px;
+}
+.dpr-label {
+  color: #7f8c8d;
+  font-weight: 500;
+}
+.dpr-value {
+  color: #2c3e50;
+  font-weight: 600;
+}
+.district-tooltip {
+  background: rgba(44,62,80,0.85) !important;
+  color: #fff !important;
+  border: none !important;
+  border-radius: 4px !important;
+  padding: 3px 10px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3) !important;
+  white-space: nowrap;
+}
+.district-tooltip::before {
+  border-top-color: rgba(44,62,80,0.85) !important;
+}
+
+/* 点聚合 */
+.cluster-controls { display: flex; gap: 6px; }
+.cluster-btn { padding: 5px 12px; border: 1px solid #4264fb; border-radius: 4px; background: #4264fb; font-size: 11px; color: #fff; cursor: pointer; transition: all 0.15s; }
+.cluster-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.cluster-btn:not(:disabled):hover { opacity: 0.85; }
+.cluster-btn-load { background: #27ae60; border-color: #27ae60; }
+.cluster-btn-clear { background: #fff; color: #888; border-color: #ccc; }
+.cluster-btn-clear:not(:disabled):hover { border-color: #e74c3c; color: #e74c3c; }
+.cluster-status { display: flex; align-items: center; gap: 5px; font-size: 11px; color: #27ae60; margin-top: 6px; padding: 3px 6px; background: rgba(39,174,96,0.08); border-radius: 3px; }
+.cluster-dot { width: 6px; height: 6px; border-radius: 50%; background: #ccc; flex-shrink: 0; }
+.cluster-dot.active { background: #27ae60; }
+.cluster-hint { font-size: 11px; color: #999; margin-top: 4px; }
 </style>

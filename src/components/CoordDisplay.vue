@@ -1,13 +1,9 @@
 <script setup>
-import { ref, watch, onUnmounted } from 'vue'
-
 const props = defineProps({
-  map: { type: Object, default: null },
+  lat: { type: Number, default: null },
+  lng: { type: Number, default: null },
+  zoom: { type: Number, default: null },
 })
-
-const lng = ref(null)
-const lat = ref(null)
-const zoom = ref(null)
 
 /** 格式化坐标：DD°MM'SS" */
 function formatDMS(value, isLat) {
@@ -25,61 +21,22 @@ function formatDD(value, isLat) {
   if (value == null) return '--'
   return `${Math.abs(value).toFixed(6)}° ${value >= 0 ? (isLat ? 'N' : 'E') : (isLat ? 'S' : 'W')}`
 }
-
-function onMouseMove(e) {
-  const { lat: _lat, lng: _lng } = e.latlng
-  lat.value = _lat
-  lng.value = _lng
-}
-
-function onZoomEnd() {
-  if (props.map) zoom.value = props.map.getZoom()
-}
-
-// -- 监听 map prop，map 就绪后绑定事件 --
-let mapRef = null
-
-watch(
-  () => props.map,
-  (newMap, oldMap) => {
-    // 先解绑旧的
-    if (oldMap) {
-      oldMap.off('mousemove', onMouseMove)
-      oldMap.off('zoomend', onZoomEnd)
-    }
-    // 绑定新的
-    if (newMap) {
-      mapRef = newMap
-      zoom.value = newMap.getZoom()
-      newMap.on('mousemove', onMouseMove)
-      newMap.on('zoomend', onZoomEnd)
-    }
-  },
-  { immediate: true },
-)
-
-onUnmounted(() => {
-  if (mapRef) {
-    mapRef.off('mousemove', onMouseMove)
-    mapRef.off('zoomend', onZoomEnd)
-  }
-})
 </script>
 
 <template>
   <span class="coords">
-    <span class="coord-item">Z <strong>{{ zoom ?? '--' }}</strong></span>
+    <span class="coord-item">Z <strong>{{ props.zoom ?? '--' }}</strong></span>
     <span class="coord-divider">|</span>
     <span class="coord-item">
       <span class="coord-label">经度</span>
-      <strong>{{ formatDD(lng, false) }}</strong>
-      <span class="coord-dms">{{ formatDMS(lng, false) }}</span>
+      <strong>{{ formatDD(props.lng, false) }}</strong>
+      <span class="coord-dms">{{ formatDMS(props.lng, false) }}</span>
     </span>
     <span class="coord-divider">|</span>
     <span class="coord-item">
       <span class="coord-label">纬度</span>
-      <strong>{{ formatDD(lat, true) }}</strong>
-      <span class="coord-dms">{{ formatDMS(lat, true) }}</span>
+      <strong>{{ formatDD(props.lat, true) }}</strong>
+      <span class="coord-dms">{{ formatDMS(props.lat, true) }}</span>
     </span>
   </span>
 </template>

@@ -2,6 +2,8 @@
 import { ref } from 'vue'
 import { fetchGeoJSON, readGeoJSONFile, geojsonSummary } from '../utils/geo.js'
 import demoData from '../data/demo-geojson.js'
+import beijingData from '../data/beijing-districts.js'
+import pointData from '../data/demo-points.js'
 
 const emit = defineEmits(['loaded'])
 
@@ -70,6 +72,32 @@ function loadDemo() {
   }, 300)
 }
 
+/** 加载北京行政区划演示数据 */
+function loadBeijing() {
+  loading.value = true
+  error.value = ''
+  summary.value = null
+  setTimeout(() => {
+    lastData.value = beijingData
+    summary.value = geojsonSummary(beijingData)
+    emit('loaded', beijingData)
+    loading.value = false
+  }, 300)
+}
+
+/** 加载点要素演示数据 */
+function loadPoints() {
+  loading.value = true
+  error.value = ''
+  summary.value = null
+  setTimeout(() => {
+    lastData.value = pointData
+    summary.value = geojsonSummary(pointData)
+    emit('loaded', pointData)
+    loading.value = false
+  }, 300)
+}
+
 function clearError() {
   error.value = ''
 }
@@ -103,9 +131,17 @@ defineExpose({ lastData })
     </div>
 
     <!-- 演示按钮 -->
-    <button class="gj-demo-btn" :disabled="loading" @click="loadDemo">
-      加载演示数据（8 国简图）
-    </button>
+    <div class="gj-demo-row">
+      <button class="gj-demo-btn" :disabled="loading" @click="loadDemo">
+        世界国家简图
+      </button>
+      <button class="gj-demo-btn" :disabled="loading" @click="loadBeijing">
+        北京行政区划
+      </button>
+      <button class="gj-demo-btn" :disabled="loading" @click="loadPoints">
+        全国城市(点)
+      </button>
+    </div>
 
     <!-- 加载状态 -->
     <div v-if="loading" class="gj-status">
@@ -218,8 +254,13 @@ defineExpose({ lastData })
 }
 
 /* 演示按钮 */
+.gj-demo-row {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 6px;
+}
 .gj-demo-btn {
-  width: 100%;
+  flex: 1;
   padding: 4px 0;
   border: 1px dashed var(--color-border-light);
   border-radius: 4px;
